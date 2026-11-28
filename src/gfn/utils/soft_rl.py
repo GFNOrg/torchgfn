@@ -72,7 +72,7 @@ each piece can be tested against its defining equation.
 
 References:    
     Niu et al. "Evaluating GFlowNet from Partial Episodes for Stable and Flexible 
-    Policy-based Training" (ICLR 2026, arXiv:2603.01047) — Eqs. 3, 4, 8.
+    Policy-based Training" (ICLR 2026, arXiv:2603.01047) — Eqs. 3, 4, 8, 54.
 
     Tiapkin et al. "Generative Flow Networks as Entropy-Regularized RL"
     (AISTATS 2024, arXiv:2310.12934).
@@ -82,7 +82,10 @@ References:
     advantage here up to sign and the constant :math:`\log Z`.
 
     Schulman et al. "High-Dimensional Continuous Control Using Generalized
-    Advantage Estimation" (ICLR 2016, arXiv:1506.02438).
+    Advantage Estimation" (ICLR 2016, arXiv:1506.02438) - GAE.
+
+    Zykova-Myzina et al. "Proximal Policy Optimization for Amortized Discrete
+    Sampling" (2026, arXiv:2606.15793) — implementation reference.
 
 Tensor conventions (matching :class:`~gfn.containers.Trajectories`):
     - ``states`` has batch shape ``(T + 1, N)``, ``actions`` has ``(T, N)``.
@@ -220,7 +223,7 @@ def soft_td_residuals(
     soft_returns: torch.Tensor,
     values: torch.Tensor,
 ) -> torch.Tensor:
-    r"""Computes the soft TD residual $\delta_t = g_t + V(s_{t+1}) - V(s_t)$ (Eq. 8).
+    r"""Computes the soft TD residual $\delta_t = g_t + V(s_{t+1}) - V(s_t)$ (Eqs. 8, 54).
 
     Args:
         soft_returns: Tensor of shape (T, N) from :func:`soft_step_returns`.
