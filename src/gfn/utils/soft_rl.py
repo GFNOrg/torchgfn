@@ -73,6 +73,9 @@ each piece can be tested against its defining equation.
 References:
     Zykova-Myzina et al. "Proximal Policy Optimization for Amortized Discrete
     Sampling" (2026, arXiv:2606.15793) — Eqs. 7, 9, 10, 12, 13.
+    
+    Niu et al. "GFlowNet Training by Policy Gradients" (ICLR 2026,
+    arXiv:2603.01047) 
 
     Tiapkin et al. "Generative Flow Networks as Entropy-Regularized RL"
     (AISTATS 2024, arXiv:2310.12934).
@@ -144,7 +147,7 @@ def soft_step_rewards(
 
 
 def soft_step_returns(log_pf: torch.Tensor, rewards: torch.Tensor) -> torch.Tensor:
-    r"""Computes the one-step soft return $g_t = r_t - \log \pi_\theta(s_{t+1} \mid s_t)$.
+    r"""Computes the one-step soft return $g_t = r_t - \log \pi_\theta(s_{t+1} \mid s_t)$ (Eq. 3).
 
     This is the entropy-regularized reward: the $-\log \pi$ term is the sample-path form
     of the policy entropy at $\alpha = 1$.
@@ -160,7 +163,7 @@ def soft_step_returns(log_pf: torch.Tensor, rewards: torch.Tensor) -> torch.Tens
 
 
 def reward_to_go(soft_returns: torch.Tensor) -> torch.Tensor:
-    r"""Computes the soft reward-to-go $\hat{R}_t = \sum_{k \geq t} g_k$.
+    r"""Computes the soft reward-to-go $\hat{R}_t = \sum_{k \geq t} g_k$ (Eq. 3).
 
     Args:
         soft_returns: Tensor of shape (T, N) from :func:`soft_step_returns`.
@@ -220,7 +223,7 @@ def soft_td_residuals(
     soft_returns: torch.Tensor,
     values: torch.Tensor,
 ) -> torch.Tensor:
-    r"""Computes the soft TD residual $\delta_t = g_t + V(s_{t+1}) - V(s_t)$ (Eq. 12).
+    r"""Computes the soft TD residual $\delta_t = g_t + V(s_{t+1}) - V(s_t)$ (Eq. 8).
 
     Args:
         soft_returns: Tensor of shape (T, N) from :func:`soft_step_returns`.
@@ -237,7 +240,7 @@ def gae_advantages(
     values: torch.Tensor,
     lamda: float,
 ) -> torch.Tensor:
-    r"""Computes GAE soft advantages $\hat{A}_t = \sum_k \lambda^k \delta_{t+k}$ (Eq. 13).
+    r"""Computes GAE soft advantages $\hat{A}_t = \sum_k \lambda^k \delta_{t+k}$ (Eq. 4).
 
     Evaluated with the standard reverse recursion
     $\hat{A}_t = \delta_t + \lambda \hat{A}_{t+1}$. At $\lambda = 1$ this recovers
