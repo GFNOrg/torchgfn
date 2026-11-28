@@ -18,9 +18,9 @@ terminating states, and the soft value function coincides with the GFlowNet log-
 :math:`V^{\pi^\star}_{\alpha=1}(s) = \log \mathcal{F}(s)`, in particular
 :math:`V^{\pi^\star}_{\alpha=1}(s_0) = \log Z`.
 
-This module holds the stateless tensor math built on top of that reward: one-step soft
-returns, reward-to-go, soft state values, and Generalized Advantage Estimation. It is
-used by :mod:`gfn.gflownet.policy_gradient`, and is deliberately free of module state so
+This module holds the stateless tensor math built on top of that reward for policy-based training: one-step soft
+returns, reward-to-go, soft state values, and Generalized Advantage Estimation. These computations support
+critic training. It is used by :mod:`gfn.gflownet.policy_gradient`, and is deliberately free of module state so
 each piece can be tested against its defining equation.
 
 References:
