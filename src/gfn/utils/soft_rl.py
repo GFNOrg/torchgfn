@@ -40,7 +40,8 @@ Therefore, the optimal Soft Q-function :math:`Q^\star(s,s')` of SQL approaches c
 
 ----------------------------------------------------------
 
-In the policy-based SAC approaches, the forward policy :math:`\pi` and its soft value function :math:`V^\pi` are paramerized and learned separately. The value function captures a (Sub-)trajectory KL discrepancy for :math:`\pi` and
+In the policy-based SAC approaches, the forward policy :math:`\pi` and its soft value function :math:`V^\pi` are
+paramerized and learned separately. The value function captures a (Sub-)trajectory KL discrepancy for :math:`\pi` and
 optimal policy :math:`\pi^\star` (Eqs. 3 and 59, Niu et al., 2026), and generally differs from the log state flow
 :math:`\log F(s)` induced by :math:`\pi`. 
 
