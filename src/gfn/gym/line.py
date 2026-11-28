@@ -77,12 +77,13 @@ class Line(Env):
         Returns:
             The next states.
         """
-        states.tensor[..., 0] = states.tensor[..., 0] + actions.tensor.squeeze(
+        new_tensor = states.tensor.clone()
+        new_tensor[..., 0] = new_tensor[..., 0] + actions.tensor.squeeze(
             -1
         )  # x position.
-        states.tensor[..., 1] = states.tensor[..., 1] + 1  # Step counter.
-        assert states.tensor.shape == states.batch_shape + (2,)
-        return self.States(states.tensor)
+        new_tensor[..., 1] = new_tensor[..., 1] + 1  # Step counter.
+        assert new_tensor.shape == states.batch_shape + (2,)
+        return self.States(new_tensor)
 
     def backward_step(self, states: States, actions: Actions) -> States:
         """Performs a backward step in the environment.
@@ -94,12 +95,13 @@ class Line(Env):
         Returns:
             The previous states.
         """
-        states.tensor[..., 0] = states.tensor[..., 0] - actions.tensor.squeeze(
+        new_tensor = states.tensor.clone()
+        new_tensor[..., 0] = new_tensor[..., 0] - actions.tensor.squeeze(
             -1
         )  # x position.
-        states.tensor[..., 1] = states.tensor[..., 1] - 1  # Step counter.
-        assert states.tensor.shape == states.batch_shape + (2,)
-        return self.States(states.tensor)
+        new_tensor[..., 1] = new_tensor[..., 1] - 1  # Step counter.
+        assert new_tensor.shape == states.batch_shape + (2,)
+        return self.States(new_tensor)
 
     def is_action_valid(
         self, states: States, actions: Actions, backward: bool = False
