@@ -70,12 +70,9 @@ approaches: one-step soft returns, reward-to-go, soft state values, and Generali
 each piece can be tested against its defining equation.
 
 
-References:
-    Zykova-Myzina et al. "Proximal Policy Optimization for Amortized Discrete
-    Sampling" (2026, arXiv:2606.15793) — Eqs. 7, 9, 10, 12, 13.
-    
-    Niu et al. "GFlowNet Training by Policy Gradients" (ICLR 2026,
-    arXiv:2603.01047) 
+References:    
+    Niu et al. "Evaluating GFlowNet from Partial Episodes for Stable and Flexible 
+    Policy-based Training" (ICLR 2026, arXiv:2603.01047) — Eqs. 3, 4, 8.
 
     Tiapkin et al. "Generative Flow Networks as Entropy-Regularized RL"
     (AISTATS 2024, arXiv:2310.12934).
