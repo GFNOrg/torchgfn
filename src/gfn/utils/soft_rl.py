@@ -1,9 +1,9 @@
 r"""Soft (entropy-regularized) RL quantities for GFlowNet policy-gradient training.
 
-GFlowNet training with a fixed backward policy is equivalent to entropy-regularized
-RL at :math:`\alpha = \gamma = 1` (Tiapkin et al., 2024). On the same DAG, define an
+GFlowNet training admits an entropy-regularized RL interpretation, with both value-based Soft Q-Learning (SQL) (Tiapkin et al., 2024) 
+and policy-based Soft Actor-Critic (SAC) approaches (Niu et al. 2024). On the same DAG, define an
 episodic MDP whose action at :math:`s_t` is the choice of a child :math:`s_{t+1}`, and
-give it the per-step reward
+give it the per-step reward 
 
 .. math::
 
@@ -12,6 +12,42 @@ give it the per-step reward
         \log R(s_t),                & s_t \in \mathcal{X}, \\
         0,                          & s_t = s_f.
     \end{cases}
+
+
+The SQL approaches use paramterized Q-function. The SQL residual is equal to the DB residual
+under a fixed backward policy and the appropriate Q-function parameterization (Eqs. 13, Tiapkin et al., 2024) :
+
+.. math::
+
+    \begin{aligned}
+    Q(s,s') &= \log F(s', s)\\
+    V(s)    &:= \log sum_s' \exp Q(s,s')=\log F(s)
+    \end{aligned}
+
+.. math::
+
+    \begin{aligned}
+    \delta_{\mathrm{SQL}}(s,s')&= Q(s,s') - [r(s,s') + V(s')] =\\
+    \delta_{\mathrm{DB}}(s,s') &= \log F(s) + \log \pi_F(s'|s)- \log P_B(s|s') - \log F(s').
+    \end{aligned}
+
+
+In the policy-based SAC approaches, the forward policy and its value function are paramerized and learned separately.
+The value function encoder the KL discrepenty related to the forward and opitimal policies. With the forward policy held fixed, 
+the one-step TD residual of value functions taks the same form, but inequal to the DB residual.
+
+.. math::
+
+   \begin{aligned}
+    V^\pi(s)    = \mathbb{E}_{s'\sim\pi_F(\cdot|s)}[Q^\pi(s,s') - \log\pi_F(s'|s)] \neq \log F(s).
+    Q^\pi(s,s') := \log P_B(s|s') + V^\pi(s'),
+    \end{aligned}
+
+.. math::
+
+    \delta_V(s,s') =\log\pi_F(s'|s) + V(s)- \log P_B(s|s') - V(s').
+    
+
 
 Then the soft-optimal policy induces the target distribution :math:`R(x) / Z` over
 terminating states, and the soft value function coincides with the GFlowNet log-flow:
@@ -22,6 +58,8 @@ This module holds the stateless tensor math built on top of that reward for poli
 returns, reward-to-go, soft state values, and Generalized Advantage Estimation. These computations support
 critic training. It is used by :mod:`gfn.gflownet.policy_gradient`, and is deliberately free of module state so
 each piece can be tested against its defining equation.
+
+
 
 References:
     Zykova-Myzina et al. "Proximal Policy Optimization for Amortized Discrete
@@ -62,7 +100,7 @@ def soft_step_rewards(
     log_rewards: torch.Tensor | None = None,
     log_reward_clip_min: float = -float("inf"),
 ) -> torch.Tensor:
-    r"""Builds the soft-MDP per-step reward $r(s_t, s_{t+1})$ (Eq. 7).
+    r"""Builds the soft-MDP per-step reward $r(s_t, s_{t+1})$.
 
     Non-exit transitions are rewarded with $\log P_B(s_t \mid s_{t+1})$; the single exit
     transition $x \to s_f$ is rewarded with $\log R(x)$. This exploits the fact that
@@ -100,7 +138,7 @@ def soft_step_returns(log_pf: torch.Tensor, rewards: torch.Tensor) -> torch.Tens
     r"""Computes the one-step soft return $g_t = r_t - \log \pi_\theta(s_{t+1} \mid s_t)$.
 
     This is the entropy-regularized reward: the $-\log \pi$ term is the sample-path form
-    of the policy entropy at $\alpha = 1$ (Eq. 9).
+    of the policy entropy at $\alpha = 1$.
 
     Args:
         log_pf: Tensor of shape (T, N) of forward logprobs.
@@ -113,7 +151,7 @@ def soft_step_returns(log_pf: torch.Tensor, rewards: torch.Tensor) -> torch.Tens
 
 
 def reward_to_go(soft_returns: torch.Tensor) -> torch.Tensor:
-    r"""Computes the soft reward-to-go $\hat{R}_t = \sum_{k \geq t} g_k$ (Eq. 10).
+    r"""Computes the soft reward-to-go $\hat{R}_t = \sum_{k \geq t} g_k$.
 
     Args:
         soft_returns: Tensor of shape (T, N) from :func:`soft_step_returns`.
