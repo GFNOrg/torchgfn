@@ -210,7 +210,8 @@ class DiscreteEBM(DiscreteEnv):
         # First, we select that actions that replace a -1 with a 0.
         # Remove singleton dimension for broadcasting.
         mask_0 = (actions.tensor < self.ndim).squeeze(-1)
-        states.tensor[mask_0] = states.tensor[mask_0].scatter(
+        new_tensor = states.tensor.clone()
+        new_tensor[mask_0] = new_tensor[mask_0].scatter(
             -1, actions.tensor[mask_0], 0  # Set indices to 0.
         )
         # Then, we select that actions that replace a -1 with a 1.
@@ -219,10 +220,10 @@ class DiscreteEBM(DiscreteEnv):
         ).squeeze(
             -1
         )  # Remove singleton dimension for broadcasting.
-        states.tensor[mask_1] = states.tensor[mask_1].scatter(
+        new_tensor[mask_1] = new_tensor[mask_1].scatter(
             -1, (actions.tensor[mask_1] - self.ndim), 1  # Set indices to 1.
         )
-        return self.States(states.tensor)
+        return self.States(new_tensor)
 
     def backward_step(self, states: States, actions: Actions) -> States:
         """Performs a backward step.

@@ -397,7 +397,7 @@ class BitSequence(DiscreteEnv):
             The next states.
         """
         is_exit = actions.is_exit
-        old_tensor = states.tensor
+        old_tensor = states.tensor.clone()
         old_tensor[~is_exit, states.length] = actions.tensor[~is_exit].squeeze().clone()
         old_tensor[is_exit] = torch.full_like(
             old_tensor[is_exit],
@@ -427,7 +427,7 @@ class BitSequence(DiscreteEnv):
                     states.length - 1,
                 ]
             ).all(), "Backward action must match the last appended token"
-        old_tensor = states.tensor
+        old_tensor = states.tensor.clone()
         old_tensor[..., states.length - 1] = -1
         return self.States(old_tensor)
 
