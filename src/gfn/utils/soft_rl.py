@@ -1,9 +1,6 @@
 r"""Soft (entropy-regularized) RL quantities for GFlowNet policy-gradient training.
 
-GFlowNet training admits an entropy-regularized RL interpretation, with both value-based Soft Q-Learning (SQL) (Tiapkin et al., 2024) 
-and policy-based Soft Actor-Critic (SAC) approaches (Niu et al. 2024). On the same DAG, define an
-episodic MDP whose action at :math:`s_t` is the choice of a child :math:`s_{t+1}`, and
-give it the per-step reward 
+GFlowNet training admits an entropy-regularized RL interpretation, with both value-based Soft Q-Learning (SQL) (Tiapkin et al., 2024) and policy-based Soft Actor-Critic (SAC) approaches (Niu et al. 2024). On the same DAG, define an episodic MDP whose action at :math:`s_t` is the choice of a child :math:`s_{t+1}`, and give it the per-step reward 
 
 .. math::
 
@@ -14,8 +11,7 @@ give it the per-step reward
     \end{cases}
 
 
-The SQL approaches use paramterized Q-function. The SQL residual is equal to the DB residual
-under a fixed backward policy and the appropriate Q-function parameterization (Eqs. 13, Tiapkin et al., 2024) :
+The SQL approaches use paramterized Q-function. The SQL residual is equal to the DB residual under a fixed backward policy and the appropriate Q-function parameterization (Eqs. 13, Tiapkin et al., 2024) :
 
 .. math::
 
@@ -32,27 +28,25 @@ under a fixed backward policy and the appropriate Q-function parameterization (E
     \end{aligned}
 
 
-In the policy-based SAC approaches, the forward policy and its value function are paramerized and learned separately.
-The value function encoder the KL discrepenty related to the forward and opitimal policies. With the forward policy held fixed, 
-the one-step TD residual of value functions taks the same form, but inequal to the DB residual.
+In the policy-based SAC approaches, the forward policy :math:`\pi` and its soft value function :math:`V^\pi` are paramerized and learned separately. The value function captures a (Sub-)trajectory KL discrepancy for :math:`\pi` and optimal policy :math:`\pi^\star`, and generally differs from the log state flow :math:`\log F(s)` induced by :math:`\pi`. 
 
 .. math::
 
    \begin{aligned}
-    V^\pi(s)    = \mathbb{E}_{s'\sim\pi_F(\cdot|s)}[Q^\pi(s,s') - \log\pi_F(s'|s)] \neq \log F(s).
+    V^\pi(s)    = \mathbb{E}_{s'\sim\pi_F(\cdot|s)}[Q^\pi(s,s') - \log\pi_F(s'|s)].
     Q^\pi(s,s') := \log P_B(s|s') + V^\pi(s'),
     \end{aligned}
+
+The one-step TD residual for value-function training has the same algebraic form as the DB residual, but generally differs in value since :math:`V^\pi(s) \neq \log F_\pi(s)`.
 
 .. math::
 
     \delta_V(s,s') =\log\pi_F(s'|s) + V(s)- \log P_B(s|s') - V(s').
     
-
-
-Then the soft-optimal policy induces the target distribution :math:`R(x) / Z` over
+At the optimum, then the forward policy induces the target distribution :math:`R(x) / Z` over
 terminating states, and the soft value function coincides with the GFlowNet log-flow:
-:math:`V^{\pi^\star}_{\alpha=1}(s) = \log \mathcal{F}(s)`, in particular
-:math:`V^{\pi^\star}_{\alpha=1}(s_0) = \log Z`.
+:math:`V^{\pi^\star}(s) = \log \mathcal{F}(s)`, in particular
+:math:`V^{\pi^\star}(s_0) = \log Z`.
 
 This module holds the stateless tensor math built on top of that reward for policy-based training: one-step soft
 returns, reward-to-go, soft state values, and Generalized Advantage Estimation. These computations support
