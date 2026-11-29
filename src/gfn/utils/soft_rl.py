@@ -71,7 +71,7 @@ each piece can be tested against its defining equation.
 
 References:    
     Niu et al. "Evaluating GFlowNet from Partial Episodes for Stable and Flexible 
-    Policy-based Training" (ICLR 2026, openreview.net/pdf?id=kWM0etSpBG) — Eqs. 3, 4, 8, 54.
+    Policy-based Training" (ICLR 2026, arxiv:2603.01047) — Eqs. 3, 4, 8, 54.
 
     Tiapkin et al. "Generative Flow Networks as Entropy-Regularized RL"
     (AISTATS 2024, arXiv:2310.12934).
