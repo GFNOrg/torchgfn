@@ -550,10 +550,11 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
                     "batch must come from `to_training_samples`."
                 )
             log_pf = batch.log_probs.detach()
-            if train_pb:log_pb = get_trajectory_pbs(self.pb, batch)
-              else:
-                with torch.no_grad():
-                  log_pb = get_trajectory_pbs(self.pb, batch)
+            if train_pb:
+              log_pb = get_trajectory_pbs(self.pb, batch)
+            else:
+              with torch.no_grad():
+                log_pb = get_trajectory_pbs(self.pb, batch)
             return self._sub_eb.loss(
                 env,
                 batch,
