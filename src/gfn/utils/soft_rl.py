@@ -28,8 +28,8 @@ The SQL residual is equal to the DB residual under a fixed backward policy (Eqs.
 .. math::
 
     \begin{aligned}
-    \delta_{\mathrm{SQL}}(s,s') &= Q(s,s') - [r(s,s') + V(s')]\\
-    =\delta_{\mathrm{DB}}(s,s') &= \log F(s) + \log \pi_F(s'|s)- \log P_B(s|s') - \log F(s').
+    \delta_{SQL}(s,s') &= Q(s,s') - [r(s,s') + V(s')]\\
+    =\delta_{DB}(s,s') &= \log F(s) + \log \pi_F(s'|s)- \log P_B(s|s') - \log F(s').
     \end{aligned}
 
 Therefore, the optimal Soft Q-function :math:`Q^\star(s,s')` of SQL approaches coincides with the optimal log-flow 
@@ -45,7 +45,7 @@ and optimal Sub-trajectory distributions starting from the given state (Eqs. 3 a
 .. math::
 
    \begin{aligned}
-    V^\pi(s)    =  \log F^\star(s) - D_{\mathrm{KL}}(P^\pi(\tau_s|s), P^\star(\tau_s|s)),\\
+    V^\pi(s)    =  \log F^\star(s) - D_{KL}(P^\pi(\tau_s|s), P^\star(\tau_s|s)),\\
     Q^\pi(s,s') := \log P_B(s|s') + V^\pi(s').
     \end{aligned}
 
@@ -54,7 +54,7 @@ in value since :math:`V^\pi(s)` generally differs from the log state flow :math:
 
 .. math::
    
-   \delta_V(s,s') =\log\pi_F(s'|s) + V^\pi(s)- \log P_B(s|s') - V^\pi(s')
+   \delta_{TD}(s,s') =\log \pi(s'|s) + V^\pi(s)- \log P_B(s|s') - V^\pi(s')
      
 At the optimum, the KL term in the soft value function is zero, indicating that the forward policy matches the optimal
 policy and induces the target terminal distribution :math:`R(x) / Z^\star` over terminating states. Consequently, the soft
