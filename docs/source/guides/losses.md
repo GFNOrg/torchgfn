@@ -98,13 +98,15 @@ A variant of TB designed for posterior fine-tuning from a pre-trained prior. Use
 
 **Class:** `PolicyGradientGFlowNet`
 
-Trains the forward policy as an entropy-regularized RL agent instead of enforcing a balance condition. With a fixed backward policy, GFlowNet training is equivalent to soft RL at `α = γ = 1` under the per-step reward `log P_B(s_t | s_{t+1})`, plus `log R(x)` on the exit transition; the soft value function is the GFlowNet log-flow, and `V(s_0) = log Z`. Policy-gradient GFlowNet training, with VPG and a TRPO objective, was introduced in [GFlowNet Training by Policy Gradients](https://arxiv.org/abs/2408.05885) (Niu et al., ICML 2024); its value and advantage functions equal the soft ones here up to sign and the constant `log Z`. This implementation follows the soft-RL formulation of [Proximal Policy Optimization for Amortized Discrete Sampling](https://arxiv.org/abs/2606.15793).
+Trains the forward policy `π` as a Soft RL (also known as entropy-regularized RL) agents instead of enforcing a balance condition. On the same DAG, a backward policy defines an episodic MDP with per-step reward `r(s_t,s_{t+1}):=log P_B(s_t | s_{t+1})`, plus `r(x,s_f):=log R(x)` on the exit transition. Under the corresponding Q-function parameterization, `Q(s,s')=\log F(s,s)` and the Soft Q-Learning (SQL) is equivalent to the GFlowNet Detailed Balance (DB) [Tiapkin et al. AISTATS 2024](https://arxiv.org/abs/2310.12934). 
+
+Under the same reward, GFlowNet training can be formulated as [Soft Policy Gradient optimization]([Niu et al., ICLR 2026](https://arxiv.org/abs/2603.01047) (or equivalently classical Policy Gradient (PG) optimization under entropy-regularized reward `r(s_t,s_{t+1})-log π(s_{t+1}|s_t)` ) [Niu et al., ICML 2024](https://arxiv.org/abs/2408.05885). In these approaches, forward policy `\pi` and its soft value function `V^`π` are parametrized and trained seperatedly; the soft value of `V^π(s)` is the GFlowNet optimal log-flow minus the subtrajectory KL divergence starting from the `s`,  `\log F*(s) - D_{KL}(P^π(\tau_s|s), P^*(\tau_s|s))`. 
 
 Four advantage estimators are available via `advantage=`, in increasing order of sophistication and decreasing variance: `"total"` (the full soft return — this is REINFORCE on the reverse KL, and equals the negated TB score), `"reward_to_go"`, `"baseline"` (reward-to-go minus a learned soft value), and `"gae"` (the default; Generalized Advantage Estimation, `gae_lambda=0.7` in the paper).
 
 **Requires:** Forward policy (PF), backward policy (PB), and — for `"baseline"`/`"gae"` — a soft value estimator (logV) via `ScalarEstimator`.
 
-**When to use:** When you want RL-style variance reduction and multiple gradient steps per rollout. The paper reports that VPG with GAE already beats TB, DB and SubTB on Hypergrid and sequence problems.
+**When to use:** When you want RL-style variance reduction and seperate gradient steps for polices per rollout. The paper reports that VPG with GAE already beats TB, DB and SubTB on Hypergrid and sequence problems.
 
 **Note:** Unlike the balance objectives, these admit no joint forward/backward loss — changing `P_B` changes the MDP reward itself. Learn `P_B` with `tlm_loss` (Trajectory Likelihood Maximization) as a separate update.
 
