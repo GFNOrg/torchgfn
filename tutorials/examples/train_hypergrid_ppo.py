@@ -12,10 +12,10 @@ The outer loop follows Algorithm 2 exactly:
        (`gflownet.to_training_samples`).
     3. Take `K` policy-gradient steps on the frozen batch (Ent-PPO's importance ratio and
        KL trust region are what make K > 1 safe).
-    4. Fit the soft value function for `E` epochs of `S` mini-batches each.
-    5. Optionally update the backward policy by Trajectory Likelihood Maximization —
-       the soft-RL objectives admit no joint forward/backward loss, because changing
-       P_B changes the MDP reward itself.
+    4. Fit the soft value function for `E` epochs of `S` mini-batches each. With
+       `--critic sub_eb --learn_pb sub_eb`, jointly fit V and P_B while P_F is fixed.
+    5. Alternatively, update the backward policy separately by Trajectory Likelihood
+       Maximization (`--learn_pb tlm` or `--learn_pb tlm_k`).
 
 Defaults are the paper's tuned Hypergrid configuration (Appendix G): batch size 16,
 policy lr 1e-3, value lr = policy lr / 3, lambda = 0.7, E = 4, S = 2, clip eps = 0.2.
@@ -27,6 +27,9 @@ Example usage:
 
     # VPG, comparing advantage estimators (their Section 5.2).
     python train_hypergrid_ppo.py --method vpg --advantage reward_to_go
+
+    # Joint Sub-EB policy evaluation of V and P_B, with a fixed rollout P_F.
+    python train_hypergrid_ppo.py --method vpg --critic sub_eb --learn_pb sub_eb
 
     # The ablations of their Figs. 7 and 8.
     python train_hypergrid_ppo.py --method ent_ppo --K 8 --no_kl
@@ -144,9 +147,9 @@ def main(args) -> dict:
         A dict with the final validation metrics and the number of reward evaluations.
     """
     if args.learn_pb == "sub_eb" and args.critic != "sub_eb":
-    raise ValueError(
-        "--learn_pb sub_eb requires --critic sub_eb."
-    )
+        raise ValueError(
+            "--learn_pb sub_eb requires --critic sub_eb."
+        )
     set_seed(args.seed)
     device = torch.device(
         "cuda" if torch.cuda.is_available() and not args.no_cuda else "cpu"
@@ -359,8 +362,8 @@ if __name__ == "__main__":
         type=str,
         choices=["none", "sub_eb", "tlm", "tlm_k"],
         default="none",
-        help="Backward-policy learning: off, joint Sub-EB with the value function, 
-        one TLM update per iteration, or K updates on freshly sampled rollouts",
+        help="Backward-policy learning: off, joint Sub-EB with the value function,"
+        "one TLM update per iteration, or K updates on freshly sampled rollouts",
     )
 
     # Validation.
