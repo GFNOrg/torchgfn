@@ -1,7 +1,7 @@
-r"""Soft (entropy-regularized) RL quantities for GFlowNet policy-gradient training.
+r"""Soft (entropy-regularized) RL quantities for GFlowNet policy-based training.
 
 GFlowNet training admits an entropy-regularized RL interpretation, with both value-based Soft Q-Learning (SQL) (Tiapkin et
-al., 2024) and policy-based Soft Actor-Critic (SAC) approaches (Niu et al. 2024). On the same DAG, define an episodic MDP
+al., 2024) and policy-based Soft Actor-Critic (SAC) approaches (Niu et al. 2024,2026). On the same DAG, define an episodic MDP
 whose action at :math:`s_t` is the choice of a child :math:`s_{t+1}`, and give it the per-step reward 
 
 .. math::
