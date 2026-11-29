@@ -154,9 +154,9 @@ def tlm_loss(
         \qquad
         \nabla_\varphi \mathrm{TLM} = \nabla_\varphi \mathrm{KL}(P_F \,\|\, P_B).
 
-    Objectives derived from the soft-RL formulation (VPG, Ent-PPO) do not admit a joint
-    forward-backward objective, because changing $P_B$ changes the MDP reward itself.
-    TLM sidesteps this by fitting $P_B$ to the trajectory distribution induced by the
+    The Soft-RL formulation (VPG, Ent-PPO), using `mse' critic do not naturally support  
+    updating backward polices $P_B$, because changing $P_B$ changes the TD residual. TLM 
+    sidesteps this by fitting $P_B$ to the trajectory distribution induced by the
     current $P_F$, and can equally be used alongside DB / TB / SubTB.
 
     Only the backward policy receives gradient: the expectation is over trajectories
@@ -234,9 +234,10 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
 
     Attributes:
         pf: The forward policy estimator (the RL agent's policy).
-        pb: The backward policy estimator, which defines the MDP reward and must be held
-            fixed by the policy-gradient update. Train it separately with
-            :func:`tlm_loss` if desired.
+        pb: The backward policy estimator, which defines the MDP reward and is held
+            fixed by the policy-gradient update. It may be optimized jointly with 
+            the value function through Sub-EB or separately using :func:`tlm_loss`.
+    
         logV: A ScalarEstimator for the soft value $\tilde{V}_\varphi$, or None when the
             selected advantage estimator does not use one. Per the soft-RL dictionary,
             $\tilde{V}^{\pi^\star}(s) = \log \mathcal{F}(s)$ and
@@ -332,7 +333,7 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
             logV.debug = True
 
         # The Sub-EB critic (Eqs. 14-15) is the SubTB residual with log F replaced by V
-        # and the policies frozen, so reuse SubTB rather than reimplementing its
+        # and the forward policies frozen, so reuse SubTB rather than reimplementing its
         # sub-trajectory bookkeeping.
         self._sub_eb: SubTBGFlowNet | None = None
         if critic_loss == "sub_eb":
@@ -505,18 +506,23 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
         env: Env,
         trajectories: PolicyGradientTrajectories,
         reduction: str = "mean",
+        *,
+        train_pb: bool = False,
     ) -> torch.Tensor:
         r"""Fits the soft value function $\tilde{V}_\varphi$ on the frozen targets.
 
         With ``critic_loss="mse"`` this is Algorithm 1 line 7 / Algorithm 2 line 8: mean
         squared error onto $y_t$, averaged over valid steps. With
         ``critic_loss="sub_eb"`` it is instead the Sub-EB balance objective (Eqs. 14-15),
-        evaluated with the policies frozen so that only $\varphi$ receives gradient.
+        evaluated with the policies frozen.  When train_pb=True, the Sub-EB objective propagates 
+        gradients to both the value function and the parameterized backward policy.
 
         Args:
             env: The environment the trajectories were sampled from.
             trajectories: A prepared batch from :meth:`to_training_samples`.
             reduction: The reduction method to use.
+            train_pb: Whether to allow the Sub-EB critic loss to updatethe backward policy 
+            jointly with the value function. Defaults to False.
 
         Returns:
             The critic loss, or a detached zero when the objective uses no critic.
@@ -526,6 +532,10 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
             ValueError: If the Sub-EB critic is selected and the batch carries no
                 rollout-time log-probabilities.
         """
+        if train_pb and self._sub_eb is None:
+          raise ValueError(
+            "train_pb=True requires critic_loss='sub_eb'."
+          )
         batch = self._require_prepared(trajectories)
         if self.logV is None:
             return torch.zeros((), device=batch.device)
@@ -540,8 +550,10 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
                     "batch must come from `to_training_samples`."
                 )
             log_pf = batch.log_probs.detach()
-            with torch.no_grad():
-                log_pb = get_trajectory_pbs(self.pb, batch)
+            if train_pb:log_pb = get_trajectory_pbs(self.pb, batch)
+              else:
+                with torch.no_grad():
+                  log_pb = get_trajectory_pbs(self.pb, batch)
             return self._sub_eb.loss(
                 env,
                 batch,
