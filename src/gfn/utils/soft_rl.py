@@ -20,7 +20,7 @@ Tiapkin et al., 2024).:
 
     \begin{aligned}
     Q(s,s')   &= \log F(s', s)\\
-    V(s)      &:= \log sum_s' \exp Q(s,s')=\log F(s)
+    V(s)      &:= \log \sum_s' \exp Q(s,s')=\log F(s)
     \pi(s'|s) &:= \exp (Q(s,')-V(s))=F(s,a)/F(s)
     \end{aligned}
 
