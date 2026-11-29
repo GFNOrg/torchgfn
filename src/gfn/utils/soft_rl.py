@@ -149,7 +149,7 @@ def soft_step_returns(log_pf: torch.Tensor, rewards: torch.Tensor) -> torch.Tens
     r"""Computes the one-step soft return $g_t = r_t - \log \pi_\theta(s_{t+1} \mid s_t)$ (Eq. 3).
 
     This is the entropy-regularized reward: the $-\log \pi$ term is the sample-path form
-    of the policy entropy at $\alpha = 1$.
+    of the policy entropy
 
     Args:
         log_pf: Tensor of shape (T, N) of forward logprobs.
