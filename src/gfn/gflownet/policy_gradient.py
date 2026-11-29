@@ -236,8 +236,8 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
         pf: The forward policy estimator (the RL agent's policy).
         pb: The backward policy estimator, which defines the MDP reward and is held
             fixed by the policy-gradient update. It may be optimized jointly with 
-            the value function through Sub-EB or separately using :func:`tlm_loss`.
-    
+            the value function via ``value_loss(..., train_pb=True)`` or separately 
+            using :func:`tlm_loss`.
         logV: A ScalarEstimator for the soft value $\tilde{V}_\varphi$, or None when the
             selected advantage estimator does not use one. Per the soft-RL dictionary,
             $\tilde{V}^{\pi^\star}(s) = \log \mathcal{F}(s)$ and
@@ -514,7 +514,7 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
         With ``critic_loss="mse"`` this is Algorithm 1 line 7 / Algorithm 2 line 8: mean
         squared error onto $y_t$, averaged over valid steps. With
         ``critic_loss="sub_eb"`` it is instead the Sub-EB balance objective (Eqs. 14-15),
-        evaluated with the policies frozen.  When train_pb=True, the Sub-EB objective propagates 
+        evaluated with the policies frozen. When ``train_pb=True``, the Sub-EB objective propagates 
         gradients to both the value function and the parameterized backward policy.
 
         Args:
@@ -529,8 +529,8 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
 
         Raises:
             TypeError: If ``trajectories`` has not been prepared.
-            ValueError: If the Sub-EB critic is selected and the batch carries no
-                rollout-time log-probabilities.
+            ValueError: If ``train_pb=True`` without a Sub-EB critic, or if the Sub-EB
+                batch carries no rollout-time log-probabilities.
         """
         if train_pb and self._sub_eb is None:
           raise ValueError(
