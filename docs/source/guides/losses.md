@@ -108,7 +108,7 @@ Four advantage estimators are available via `advantage=`, in increasing order of
 
 **When to use:** When you want RL-style variance reduction and seperate gradient steps for polices per rollout. The paper reports that VPG with GAE already beats TB, DB and SubTB on Hypergrid and sequence problems.
 
-**Note:** Unlike the balance objectives, these admit no joint forward/backward loss — changing `P_B` changes the MDP reward itself. Learn `P_B` with `tlm_loss` (Trajectory Likelihood Maximization) as a separate update.
+**Note:** Forward- and backward-policy updates are performed separately in this policy-gradient framework. The backward policy P_B can be jointly optimized with the value function using the Sub-EB critic, or updated separately via `tlm_loss` (Trajectory Likelihood Maximization).
 
 **See:** `train_hypergrid_ppo.py` (with `--method vpg --advantage ...`).
 
