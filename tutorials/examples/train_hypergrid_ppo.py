@@ -222,7 +222,7 @@ def main(args) -> dict:
             for _ in range(args.E):
                 for split in batch_splits(batch, args.S):
                     value_optimizer.zero_grad()
-                    step_loss = gflownet.value_loss(env, split)
+                    step_loss = gflownet.value_loss(env, split,  train_pb=(args.learn_pb == "sub_eb"))
                     step_loss.backward()
                     gflownet.assert_finite_gradients()
                     value_loss = step_loss.detach()
