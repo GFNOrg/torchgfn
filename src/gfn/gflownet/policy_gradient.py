@@ -235,9 +235,8 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
     Attributes:
         pf: The forward policy estimator (the RL agent's policy).
         pb: The backward policy estimator, which defines the MDP reward and must be held
-            fixed for `mse` critic objective; Train it separately with :func:`tlm_loss` 
-            if desired.  For by the policy-gradient update.
-            
+            fixed by the policy-gradient update. Train it separately with
+            :func:`tlm_loss` if desired.
         logV: A ScalarEstimator for the soft value $\tilde{V}_\varphi$, or None when the
             selected advantage estimator does not use one. Per the soft-RL dictionary,
             $\tilde{V}^{\pi^\star}(s) = \log \mathcal{F}(s)$ and
@@ -260,7 +259,7 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
         pb: Estimator | None,
         logV: ScalarEstimator | ConditionalScalarEstimator | None = None,
         advantage: AdvantageEstimator = "gae",
-        gae_lambda: float = 0.9,
+        gae_lambda: float = 0.7,
         critic_loss: CriticLoss = "mse",
         sub_eb_weighting: SubTBWeighting = "geometric_within",
         sub_eb_lamda: float = 0.9,
@@ -268,7 +267,6 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
         constant_pb: bool = False,
         log_reward_clip_min: float = -float("inf"),
         debug: bool = False,
-        joint_sub_eb_pb: bool = False,
         loss_fn: RegressionLoss | None = None,
     ) -> None:
         """Initializes a PolicyGradientGFlowNet instance.
@@ -323,12 +321,6 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
                 "critic_loss='sub_eb' trains a value function, which the "
                 f"{advantage!r} advantage estimator does not use."
             )
-
-        if joint_sub_eb_pb and critic_loss != "sub_eb":
-          raise ValueError(
-            "joint_sub_eb_pb=True requires critic_loss='sub_eb'."
-          )
-        self.joint_sub_eb_pb = joint_sub_eb_pb
 
         self.logV = logV
         self.advantage = advantage
@@ -548,13 +540,8 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
                     "batch must come from `to_training_samples`."
                 )
             log_pf = batch.log_probs.detach()
-          
-            if self.joint_sub_eb_pb:
-              log_pb = get_trajectory_pbs(self.pb, batch)
-            else:
-              with torch.no_grad():
+            with torch.no_grad():
                 log_pb = get_trajectory_pbs(self.pb, batch)
-            
             return self._sub_eb.loss(
                 env,
                 batch,
@@ -695,7 +682,7 @@ class EntPPOGFlowNet(PolicyGradientGFlowNet):
         kl_estimator: KLEstimator = "analytic",
         critic_loss: CriticLoss = "mse",
         sub_eb_weighting: SubTBWeighting = "geometric_within",
-        sub_eb_lamda: float = 0.7,
+        sub_eb_lamda: float = 0.9,
         value_loss_weight: float = 1.0,
         constant_pb: bool = False,
         log_reward_clip_min: float = -float("inf"),
