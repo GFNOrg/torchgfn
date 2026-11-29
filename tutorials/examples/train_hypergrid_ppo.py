@@ -173,10 +173,13 @@ def main(args) -> dict:
     # per rollout, and the paper tunes their learning rates independently.
     policy_optimizer = torch.optim.Adam([*gflownet.pf.parameters()], lr=args.lr)
 
+    assert gflownet.pb is not None
     if gflownet.logV is not None:
-        params = list(gflownet.logV_parameters())
-        if args.learn_pb == "sub_eb":
-            params += list(gflownet.pb.parameters())
+        params = (
+            list(gflownet.logV_parameters()) + list(gflownet.pb.parameters())
+            if args.learn_pb == "sub_eb"
+            else list(gflownet.logV_parameters())
+        )
     value_optimizer = (
         torch.optim.Adam(params,lr=args.lr_value or args.lr / 3)
         if gflownet.logV is not None
@@ -184,7 +187,6 @@ def main(args) -> dict:
     )
     
     # build_gflownet always provides a backward policy estimator.
-    assert gflownet.pb is not None
     pb_optimizer = (
         torch.optim.Adam(gflownet.pb.parameters(), lr=args.lr)
         if args.learn_pb in ("tlm", "tlm_k") and not args.uniform_pb
