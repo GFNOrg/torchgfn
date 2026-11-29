@@ -39,7 +39,7 @@ Therefore, the optimal Soft Q-function :math:`Q^\star(s,s')` of SQL approaches c
 
 In the Soft PG approaches, the forward policy (actor) :math:`\pi` and its soft value function (critic) 
 :math:`V^\pi` are parameterized and learned separately. The value function captures the KL discrepancy between the current
-and optimal Sub-trajectory distributions starting from the given state (Eqs. 3 and 57, Niu et al., 2026). Then, 
+and optimal Sub-trajectory distributions starting from the given state (Eqs. 3 and 59, Niu et al., 2026). Then, 
 :math:`\pi` is optimized by policy gradients to reduce the captured dsicrepancies.
 
 .. math::
@@ -71,7 +71,7 @@ each piece can be tested against its defining equation.
 
 References:    
     Niu et al. "Evaluating GFlowNet from Partial Episodes for Stable and Flexible 
-    Policy-based Training" (ICLR 2026, openreview.net/pdf?id=kWM0etSpBG) — Eqs. 3, 4, 8, 52.
+    Policy-based Training" (ICLR 2026, openreview.net/pdf?id=kWM0etSpBG) — Eqs. 3, 4, 8, 54.
 
     Tiapkin et al. "Generative Flow Networks as Entropy-Regularized RL"
     (AISTATS 2024, arXiv:2310.12934).
@@ -222,7 +222,7 @@ def soft_td_residuals(
     soft_returns: torch.Tensor,
     values: torch.Tensor,
 ) -> torch.Tensor:
-    r"""Computes the soft TD residual $\delta_t = g_t + V(s_{t+1}) - V(s_t)$ (Eqs. 8, 52).
+    r"""Computes the soft TD residual $\delta_t = g_t + V(s_{t+1}) - V(s_t)$ (Eqs. 8, 54).
 
     Args:
         soft_returns: Tensor of shape (T, N) from :func:`soft_step_returns`.
