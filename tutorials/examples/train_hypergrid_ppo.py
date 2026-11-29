@@ -86,7 +86,7 @@ def build_gflownet(args, env, preprocessor):
     module_pf = MLP(input_dim=preprocessor.output_dim, output_dim=env.n_actions)
     # P_B is the per-step soft-MDP reward, r(s_t, s_{t+1}) = log P_B(s_t | s_{t+1}).
     # An MLP that no optimizer ever updates would shape that reward by its random
-    # initialization, so it is only built when TLM actually trains it.
+    # initialization, so it is only built when Sub-EB/TLM actually trains it.
     if args.uniform_pb or args.learn_pb == "none":
         module_pb = DiscreteUniform(output_dim=env.n_actions - 1)
     else:
@@ -143,6 +143,10 @@ def main(args) -> dict:
     Returns:
         A dict with the final validation metrics and the number of reward evaluations.
     """
+    if args.learn_pb == "sub_eb" and args.critic != "sub_eb":
+    raise ValueError(
+        "--learn_pb sub_eb requires --critic sub_eb."
+    )
     set_seed(args.seed)
     device = torch.device(
         "cuda" if torch.cuda.is_available() and not args.no_cuda else "cpu"
@@ -165,16 +169,22 @@ def main(args) -> dict:
     # Separate optimizers: the policy and the critic take a different number of steps
     # per rollout, and the paper tunes their learning rates independently.
     policy_optimizer = torch.optim.Adam([*gflownet.pf.parameters()], lr=args.lr)
+
+    if gflownet.logV is not None:
+        params = list(gflownet.logV_parameters())
+        if args.learn_pb == "sub_eb":
+            params += list(gflownet.pb.parameters())
     value_optimizer = (
-        torch.optim.Adam(gflownet.logV_parameters(), lr=args.lr_value or args.lr / 3)
+        torch.optim.Adam(params,lr=args.lr_value or args.lr / 3)
         if gflownet.logV is not None
         else None
     )
+    
     # build_gflownet always provides a backward policy estimator.
     assert gflownet.pb is not None
     pb_optimizer = (
         torch.optim.Adam(gflownet.pb.parameters(), lr=args.lr)
-        if args.learn_pb != "none" and not args.uniform_pb
+        if args.learn_pb in ("tlm", "tlm_k") and not args.uniform_pb
         else None
     )
 
@@ -347,10 +357,10 @@ if __name__ == "__main__":
     parser.add_argument(
         "--learn_pb",
         type=str,
-        choices=["none", "tlm", "tlm_k"],
+        choices=["none", "sub_eb", "tlm", "tlm_k"],
         default="none",
-        help="Backward-policy learning: off, one TLM update per iteration, or K "
-        "updates on freshly sampled rollouts",
+        help="Backward-policy learning: off, joint Sub-EB with the value function, 
+        one TLM update per iteration, or K updates on freshly sampled rollouts",
     )
 
     # Validation.
