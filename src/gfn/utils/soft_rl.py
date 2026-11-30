@@ -31,11 +31,12 @@ value function coincides with the GFlowNet log-flow:
 :math:`V^{\pi^\star}(s_0) = \log Z^\star`.
 
 
-This module holds the stateless tensor math built on top of that reward for value-function training in policy-gradient 
-approaches: one-step soft returns, reward-to-go, soft state values, and Generalized Advantage Estimation. It is used by 
-:mod:`gfn.gflownet.policy_gradient`, and is deliberately free of module state so each piece can be tested against its 
-defining equation. The implementation follows the Soft-RL formulation of Zykova-Myzina et al. (2026), which reproduces 
-formulations previously established in GFN-PG (Niu et al., ICML 2024) and Sub-EB (Niu et al., ICLR 2026).
+This module holds the stateless tensor math built on top of that reward: one-step soft
+returns, reward-to-go, soft state values, and Generalized Advantage Estimation. It is
+used by :mod:`gfn.gflownet.policy_gradient`, and is deliberately free of module state so
+each piece can be tested against its defining equation. The implementation follows the 
+Soft-RL formulation of Zykova-Myzina et al. (2026), which reproduces formulations previously 
+established in GFN-PG (Niu et al., ICML 2024) and Sub-EB (Niu et al., ICLR 2026).
 
 
 References:    
