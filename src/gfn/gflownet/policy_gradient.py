@@ -1,7 +1,7 @@
 r"""Soft policy-gradient GFlowNet objectives: VPG and Entropic PPO.
 
 Policy-gradient training for GFlowNets, including VPG and Soft-TRPO, was introduced by Niu et al.,
-"GFlowNet Training by Policy Gradients" (ICML 2024, arXiv:2408.05885), which train the GFlowNet 
+"GFlowNet Training by Policy Gradients" (ICML 2024, arXiv:2408.05885), which trains the GFlowNet 
 forward policy as an soft (entropy-regularized) RL agent rather than by enforcing a flow-balance 
 condition. The Sub-EB critic, introduced by Niu et al.,"Evaluating GFlowNet from Partial Episodes 
 for Stable and Flexible Policy-Based Training" (ICLR 2026, arXiv:2603.01047), further allows
@@ -536,7 +536,7 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
         """
         if train_pb and self._sub_eb is None:
           raise ValueError(
-            "train_pb=True requires critic_loss='sub_eb'."
+              "train_pb=True requires critic_loss='sub_eb'."
           )
         batch = self._require_prepared(trajectories)
         if self.logV is None:
@@ -553,10 +553,10 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
                 )
             log_pf = batch.log_probs.detach()
             if train_pb:
-              log_pb = get_trajectory_pbs(self.pb, batch)
-            else:
-              with torch.no_grad():
                 log_pb = get_trajectory_pbs(self.pb, batch)
+            else:
+                with torch.no_grad():
+                    log_pb = get_trajectory_pbs(self.pb, batch)
             return self._sub_eb.loss(
                 env,
                 batch,
