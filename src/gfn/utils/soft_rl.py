@@ -1,6 +1,6 @@
 r"""Soft RL quantities for GFlowNet policy-gradient training.
 
- On the same DAG of GFlowNet, define an episodic MDP whose action at :math:`s_t` is the choice of a child
+ On the GFlowNet DAG, define an episodic MDP whose action at :math:`s_t` is the choice of a child
  :math:`s_{t+1}`, and give it the per-step reward 
 
 .. math::
@@ -11,9 +11,9 @@ r"""Soft RL quantities for GFlowNet policy-gradient training.
         0,                          & s_t = s_f.
     \end{cases}
 
-GFlowNet training can be formulated as soft (entropy-regulized) policy gradient (Niu et al., ICLR 2026) or equivalently
-vannila policy gradient optimization under entropy-adjusted reward :math:`r(s_t,s_{t+1})-log \pi(s_{t+1}|s_t)` (Niu et 
-al., ICML 2024), where :math:`-log \pi` is the samle-path form of the forward policy entropy. 
+GFlowNet training can be formulated as soft (entropy-regularized) policy gradient (Niu et al., ICLR 2026) or equivalently
+vanilla policy gradient optimization under entropy-regularized reward :math:`r(s_t,s_{t+1})-log \pi(s_{t+1}|s_t)` (Niu et 
+al., ICML 2024), where :math:`-log \pi` is the sample-path form of the policy entropy. 
 
 The forward policy (actor) :math:`\pi` and its soft value function (critic) :math:`V^\pi` are parameterized and learned 
 separately. The value function captures the KL discrepancy between the current and optimal Sub-trajectory distributions 
@@ -33,7 +33,9 @@ value function coincides with the GFlowNet log-flow:
 
 This module holds the stateless tensor math built on top of that reward for critic (value-function) training in SAC
 approaches: one-step soft returns, reward-to-go, soft state values, and Generalized Advantage Estimation. It is used by
-:mod:`gfn.gflownet.policy_gradient`, and is deliberately free of module state so each piece can be tested against its defining equation. The implementation follows the Soft-RL formulation of Zykova-Myzina et al. (2026), which reproduces formulations previously established in GFN-PG (Niu et al., ICML 2024) and Sub-EB (Niu et al., ICLR 2026).
+:mod:`gfn.gflownet.policy_gradient`, and is deliberately free of module state so each piece can be tested against its 
+defining equation. The implementation follows the Soft-RL formulation of Zykova-Myzina et al. (2026), which reproduces 
+formulations previously established in GFN-PG (Niu et al., ICML 2024) and Sub-EB (Niu et al., ICLR 2026).
 
 
 References:    
@@ -42,7 +44,8 @@ References:
 
     Niu et al. "GFlowNet Training by Policy Gradients" (ICML 2024,
     arXiv:2408.05885) — their :math:`V_F` and :math:`A_F` equal the soft value and
-    advantage here up to sign and the normalized term :math:`\log Z` that approximate `\log Z^\star`.
+    advantage here up to sign and the normalized term :math:`V^\pi = \log Z - V_F` 
+    and :math:`A^\pi = -A_F`, where :math:`\log Z` estimates :math:`\log Z^\star`.
 
     Schulman et al. "High-Dimensional Continuous Control Using Generalized
     Advantage Estimation" (ICLR 2016, arXiv:1506.02438) - GAE.
@@ -75,7 +78,7 @@ def soft_step_rewards(
     log_rewards: torch.Tensor | None = None,
     log_reward_clip_min: float = -float("inf"),
 ) -> torch.Tensor:
-    r"""Builds the soft-MDP per-step reward $r(s_t, s_{t+1})$.
+    r"""Builds the soft-MDP per-step reward $r(s_t, s_{t+1})$ (Eq. 7).
 
     Non-exit transitions are rewarded with $\log P_B(s_t \mid s_{t+1})$; the single exit
     transition $x \to s_f$ is rewarded with $\log R(x)$. This exploits the fact that
@@ -110,10 +113,10 @@ def soft_step_rewards(
 
 
 def soft_step_returns(log_pf: torch.Tensor, rewards: torch.Tensor) -> torch.Tensor:
-    r"""Computes the one-step soft return $g_t = r_t - \log \pi_\theta(s_{t+1} \mid s_t)$ (Eq. 3).
+    r"""Computes the one-step soft return $g_t = r_t - \log \pi_\theta(s_{t+1} \mid s_t)$.
 
     This is the entropy-regularized reward: the $-\log \pi$ term is the sample-path form
-    of the policy entropy
+    of the policy entropy (Eq. 9).
 
     Args:
         log_pf: Tensor of shape (T, N) of forward logprobs.
