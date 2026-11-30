@@ -1,9 +1,17 @@
 r"""Soft policy-gradient GFlowNet objectives: VPG and Entropic PPO.
 
-Implements the two headline methods of Zykova-Myzina et al., "Proximal Policy
-Optimization for Amortized Discrete Sampling" (2026, arXiv:2606.15793), which train the
-GFlowNet forward policy as an entropy-regularized RL agent rather than by enforcing a
-flow-balance condition:
+Policy-gradient training for GFlowNets, including VPG and Soft-TRPO, was introduced by Niu et al.,
+"GFlowNet Training by Policy Gradients" (ICML 2024, arXiv:2408.05885), which train the GFlowNet 
+forward policy as an soft (entropy-regularized) RL agent rather than by enforcing a flow-balance 
+condition. The Sub-EB critic, introduced by Niu et al.,"Evaluating GFlowNet from Partial Episodes 
+for Stable and Flexible Policy-Based Training" (ICLR 2026, arXiv:2603.01047), further allows
+joint optimization of the value function and backward policy.
+
+This implementation follows the two algorithms of Zykova-Myzina et al.,"Proximal Policy Optimization 
+for Amortized Discrete Sampling"(2026, arXiv:2606.15793). Their Algorithm 1 reproduces VPG, and the 
+soft value and advantage identities used here are equal to those in Niu et al. (ICLR 2026). Algorithm 
+2 describes Ent-PPO. The Ent-PPO objective can be derived by applying standard PPO approximations 
+(Schulman et al., 2017, arXiv:1707.06347) to the Soft-TRPO objective.
 
 - :class:`PolicyGradientGFlowNet` — Vanilla Policy Gradient (their Algorithm 1) with a
   selectable advantage estimator: the full soft return, reward-to-go, reward-to-go with a
@@ -15,17 +23,11 @@ flow-balance condition:
   clipping (their Fig. 8) are load-bearing, and removing either causes collapse once
   several update epochs are taken per batch.
 
-Policy-gradient GFlowNet training, with VPG and a TRPO objective, was introduced by Niu
-et al., "GFlowNet Training by Policy Gradients" (ICML 2024, arXiv:2408.05885). Their
-value and advantage functions equal the soft ones used here up to sign and the constant
-:math:`\log Z`. After the usual swap to the rollout state distribution, the Ent-PPO KL
-penalty is the KL term of their performance-difference identity (proof of their Lemma
-C.2), which their TRPO bounds by a trust-region radius instead.
 
-The RL correspondence holds at :math:`\alpha = \gamma = 1` with a *fixed* backward policy:
-changing :math:`P_B` changes the MDP reward itself, so these objectives admit no joint
-forward-backward loss. To learn :math:`P_B` alongside them, use :func:`tlm_loss`
-(Trajectory Likelihood Maximization) as a separate update, as the paper does.
+Unlike the Sub-EB critic, the MSE critic requires the fixed backward policy :math:`P_B`, 
+since changes to :math:`P_B` alter the TD targets. To learn :math:`P_B` with the MSE
+critic, use :func:`tlm_loss` (Trajectory Likelihood Maximization) as a separate update, 
+as the paper does.
 
 Usage sketch (the user owns the optimizer loop, as elsewhere in torchgfn)::
 
