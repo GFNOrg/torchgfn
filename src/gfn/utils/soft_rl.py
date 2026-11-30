@@ -1,8 +1,7 @@
 r"""Soft RL quantities for GFlowNet policy-gradient training.
 
-Soft (Entropy-regularized) RL provides two complementary interpretations, on GFlowNet training: Soft Q-Learning 
-(Tiapkin et al., 2024) and Soft Policy Gradients (PG) approaches (Niu et al. 2024,2026). On the same DAG, define an 
-episodic MDP whose action at :math:`s_t` is the choice of a child :math:`s_{t+1}`, and give it the per-step reward 
+ On the same DAG of GFlowNet, define an episodic MDP whose action at :math:`s_t` is the choice of a child
+ :math:`s_{t+1}`, and give it the per-step reward 
 
 .. math::
 
@@ -12,50 +11,19 @@ episodic MDP whose action at :math:`s_t` is the choice of a child :math:`s_{t+1}
         0,                          & s_t = s_f.
     \end{cases}
 
-The SQL approaches use parameterized Q-function, from which the state flow and forward policy are recovered as (Eq. 12,
-Tiapkin et al., 2024):
+GFlowNet training can be formulated as soft (entropy-regulized) policy gradient (Niu et al., ICLR 2026) or equivalently
+vannila policy gradient optimization under entropy-adjusted reward :math:`r(s_t,s_{t+1})-log \pi(s_{t+1}|s_t)` (Niu et 
+al., ICML 2024), where :math:`-log \pi` is the samle-path form of the forward policy entropy. 
+
+The forward policy (actor) :math:`\pi` and its soft value function (critic) :math:`V^\pi` are parameterized and learned 
+separately. The value function captures the KL discrepancy between the current and optimal Sub-trajectory distributions 
+starting from the given state (Eqs. 3 and 59, Niu et al., 2026). Then, :math:`\pi` is optimized by policy gradients to 
+reduce the captured dsicrepancies.
 
 .. math::
 
-    \begin{aligned}
-    Q(s,s')   &= \log F(s, s'),\\
-    V(s)      &:= \log \sum_{u} \exp Q(s,u)=\log F(s),\\
-    \pi(s'|s) &:= \exp (Q(s,s')-V(s))=F(s,a)/F(s).
-    \end{aligned}
-    
-The SQL residual is equal to the DB residual under a fixed backward policy (Eqs. 13, Tiapkin et al., 2024):
+    V^\pi(s)    =  \log F^\star(s) - D_{KL}(P^\pi(\tau_s|s), P^\star(\tau_s|s))
 
-.. math::
-
-    \begin{aligned}
-    \delta_{SQL}(s,s') &= Q(s,s') - [r(s,s') + V(s')]\\
-    =\delta_{DB}(s,s') &= \log F(s) + \log \pi_F(s'|s)- \log P_B(s|s') - \log F(s').
-    \end{aligned}
-
-Therefore, the optimal Soft Q-function :math:`Q^\star(s,s')` of SQL approaches coincides with the optimal log-flow 
-:math:`\log F^\star(s,s')`.
-
-----------------------------------------------------------
-
-In the Soft PG approaches, the forward policy (actor) :math:`\pi` and its soft value function (critic) 
-:math:`V^\pi` are parameterized and learned separately. The value function captures the KL discrepancy between the current
-and optimal Sub-trajectory distributions starting from the given state (Eqs. 3 and 59, Niu et al., 2026). Then, 
-:math:`\pi` is optimized by policy gradients to reduce the captured dsicrepancies.
-
-.. math::
-
-   \begin{aligned}
-    V^\pi(s)    =  \log F^\star(s) - D_{KL}(P^\pi(\tau_s|s), P^\star(\tau_s|s)),\\
-    Q^\pi(s,s') := \log P_B(s|s') + V^\pi(s').
-    \end{aligned}
-
-The one-step TD residual for value-function training has the same algebraic form as the DB residual, but generally differs 
-in value since :math:`V^\pi(s)` generally differs from the log state flow :math:`\log F(s)` induced by :math:`\pi`:
-
-.. math::
-   
-   \delta_{TD}(s,s') =\log \pi(s'|s) + V^\pi(s)- \log P_B(s|s') - V^\pi(s')
-     
 At the optimum, the KL term in the soft value function is zero, indicating that the forward policy matches the optimal
 policy and induces the target terminal distribution :math:`R(x) / Z^\star` over terminating states. Consequently, the soft
 value function coincides with the GFlowNet log-flow:
@@ -65,16 +33,12 @@ value function coincides with the GFlowNet log-flow:
 
 This module holds the stateless tensor math built on top of that reward for critic (value-function) training in SAC
 approaches: one-step soft returns, reward-to-go, soft state values, and Generalized Advantage Estimation. It is used by
-:mod:`gfn.gflownet.policy_gradient`, and is deliberately free of module state so
-each piece can be tested against its defining equation.
+:mod:`gfn.gflownet.policy_gradient`, and is deliberately free of module state so each piece can be tested against its defining equation. The implementation follows the Soft-RL formulation of Zykova-Myzina et al. (2026), which reproduces formulations previously established in GFN-PG (Niu et al., ICML 2024) and Sub-EB (Niu et al., ICLR 2026).
 
 
 References:    
     Niu et al. "Evaluating GFlowNet from Partial Episodes for Stable and Flexible 
-    Policy-based Training" (ICLR 2026, arxiv:2603.01047) — Eqs. 3, 4, 8, 54.
-
-    Tiapkin et al. "Generative Flow Networks as Entropy-Regularized RL"
-    (AISTATS 2024, arXiv:2310.12934).
+    Policy-based Training" (ICLR 2026, arxiv:2603.01047)
 
     Niu et al. "GFlowNet Training by Policy Gradients" (ICML 2024,
     arXiv:2408.05885) — their :math:`V_F` and :math:`A_F` equal the soft value and
@@ -84,7 +48,7 @@ References:
     Advantage Estimation" (ICLR 2016, arXiv:1506.02438) - GAE.
 
     Zykova-Myzina et al. "Proximal Policy Optimization for Amortized Discrete
-    Sampling" (2026, arXiv:2606.15793) — implementation reference.
+    Sampling" (2026, arXiv:2606.15793) — Eqs. 7, 9, 10, 12, 13.
 
 Tensor conventions (matching :class:`~gfn.containers.Trajectories`):
     - ``states`` has batch shape ``(T + 1, N)``, ``actions`` has ``(T, N)``.
