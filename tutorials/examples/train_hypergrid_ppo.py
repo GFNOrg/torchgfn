@@ -1,9 +1,16 @@
 #!/usr/bin/env python
 r"""Soft policy-gradient GFlowNet training (VPG and Entropic PPO) on HyperGrid.
 
-Reproduces Algorithms 1 and 2 of Zykova-Myzina et al., "Proximal Policy Optimization for
-Amortized Discrete Sampling" (arXiv:2606.15793), which train the forward policy as an
-entropy-regularized RL agent instead of enforcing a flow-balance condition.
+
+Policy-gradient training for GFlowNets, including VPG and Soft-TRPO, was introduced by Niu et al., "GFlowNet Training by 
+Policy Gradients" (ICML 2024, arXiv:2408.05885),  which train the forward policy as an soft (entropy-regularized) RL agent 
+instead of enforcing a flow-balance condition. The Sub-EB critic, introduced by Niu et al., "Evaluating GFlowNet from 
+Partial Episodes for Stable and Flexible Policy-Based Training" (ICLR 2026, arXiv:2603.01047), further supports joint 
+optimization of the value function and backward policy.
+
+This implementation follows Algorithms 1 and 2 of Zykova-Myzina et al., "Proximal Policy Optimization for Amortized 
+Discrete Sampling" (2026, arXiv:2606.15793). Algorithm 1 reproduces VPG, Algorithm 2 describes Ent-PPO, which can be 
+derived by applying standard PPO approximations (Schulman et al., 2017, arXiv:1707.06347) to the Soft-TRPO.
 
 The outer loop follows Algorithm 2 exactly:
 
@@ -364,7 +371,7 @@ if __name__ == "__main__":
         type=str,
         choices=["none", "sub_eb", "tlm", "tlm_k"],
         default="none",
-        help="Backward-policy learning: off, joint Sub-EB with the value function,"
+        help="Backward-policy learning: off, joint Sub-EB with the value function, "
         "one TLM update per iteration, or K updates on freshly sampled rollouts",
     )
 
