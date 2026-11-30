@@ -13,7 +13,7 @@ On the GFlowNet DAG, define an episodic MDP whose action at :math:`s_t` is the c
 
 GFlowNet training can be formulated as soft (entropy-regularized) policy gradient (Niu et al., ICLR 2026) or equivalently
 vanilla policy gradient optimization under entropy-regularized reward :math:`r(s_t,s_{t+1})-\log \pi(s_{t+1}|s_t)` (Niu et 
-al., ICML 2024), where :math:`-log \pi` is the sample-path form of the policy entropy. 
+al., ICML 2024), where :math:`-\log \pi` is the sample-path form of the policy entropy. 
 
 The forward policy (actor) :math:`\pi` and its soft value function (critic) :math:`V^\pi` are parameterized and learned 
 separately. The value function captures the KL discrepancy between the current and optimal Sub-trajectory distributions 
