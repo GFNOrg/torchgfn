@@ -36,7 +36,7 @@ returns, reward-to-go, soft state values, and Generalized Advantage Estimation. 
 used by :mod:`gfn.gflownet.policy_gradient`, and is deliberately free of module state so
 each piece can be tested against its defining equation. The implementation follows the 
 Soft-RL formulation of Zykova-Myzina et al. (2026), which reproduces formulations previously 
-established in GFN-PG (Niu et al., ICML 2024) and Sub-EB (Niu et al., ICLR 2026).
+established by Niu et al. (ICML 2024, ICLR 2026).
 
 
 References:    
