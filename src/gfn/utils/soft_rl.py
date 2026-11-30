@@ -129,7 +129,7 @@ def soft_step_returns(log_pf: torch.Tensor, rewards: torch.Tensor) -> torch.Tens
 
 
 def reward_to_go(soft_returns: torch.Tensor) -> torch.Tensor:
-    r"""Computes the soft reward-to-go $\hat{R}_t = \sum_{k \geq t} g_k$ (Eq. 3).
+    r"""Computes the soft reward-to-go $\hat{R}_t = \sum_{k \geq t} g_k$ (Eq. 10).
 
     Args:
         soft_returns: Tensor of shape (T, N) from :func:`soft_step_returns`.
@@ -189,7 +189,7 @@ def soft_td_residuals(
     soft_returns: torch.Tensor,
     values: torch.Tensor,
 ) -> torch.Tensor:
-    r"""Computes the soft TD residual $\delta_t = g_t + V(s_{t+1}) - V(s_t)$ (Eqs. 8, 54).
+    r"""Computes the soft TD residual $\delta_t = g_t + V(s_{t+1}) - V(s_t)$ (Eq. 12).
 
     Args:
         soft_returns: Tensor of shape (T, N) from :func:`soft_step_returns`.
@@ -206,7 +206,7 @@ def gae_advantages(
     values: torch.Tensor,
     lamda: float,
 ) -> torch.Tensor:
-    r"""Computes GAE soft advantages $\hat{A}_t = \sum_k \lambda^k \delta_{t+k}$ (Eq. 4).
+    r"""Computes GAE soft advantages $\hat{A}_t = \sum_k \lambda^k \delta_{t+k}$ (Eq. 13).
 
     Evaluated with the standard reverse recursion
     $\hat{A}_t = \delta_t + \lambda \hat{A}_{t+1}$. At $\lambda = 1$ this recovers
