@@ -531,7 +531,7 @@ def test_sub_eb_critic_trains_the_value_function_and_backward_policy(setup):
 
             assert all(p.grad is None or p.grad.abs().sum() == 0 for p in pf.parameters())
             if not train_pb:
-                 assert all(p.grad is None or p.grad.abs().sum() == 0 for p in pb.parameters())
+                assert all(p.grad is None or p.grad.abs().sum() == 0 for p in pb.parameters())
 
         # Sharing pf/pb/logV with the internal SubTB must not duplicate parameters.
         ids = [id(p) for p in gfn.parameters()]
