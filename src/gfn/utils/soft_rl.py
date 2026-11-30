@@ -22,7 +22,7 @@ reduce the captured discrepancy.
 
 .. math::
 
-    V^\pi(s)    =  \log F^\star(s) - D_{KL}(P^\pi(\tau_s|s), P^\star(\tau_s|s))
+    V^\pi(s)    =  \log F^\star(s) - D_{KL}(P^\pi(\tau_{s:}|s), P^\star(\tau_{s:}|s))
 
 At the optimum, the KL term in the soft value function is zero, indicating that the forward policy matches the optimal
 policy and induces the target terminal distribution :math:`R(x) / Z^\star` over terminating states. Consequently, the soft
