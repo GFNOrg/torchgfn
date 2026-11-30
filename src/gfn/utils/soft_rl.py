@@ -17,8 +17,8 @@ al., ICML 2024), where :math:`-log \pi` is the sample-path form of the policy en
 
 The forward policy (actor) :math:`\pi` and its soft value function (critic) :math:`V^\pi` are parameterized and learned 
 separately. The value function captures the KL discrepancy between the current and optimal Sub-trajectory distributions 
-starting from the given state (Eqs. 3 and 59, Niu et al., 2026). Then, :math:`\pi` is optimized by policy gradients to 
-reduce the captured dsicrepancies.
+starting from the given state (Eq. 6, Niu et al., 2026). Then, :math:`\pi` is optimized by policy gradients to 
+reduce the captured discrepancy.
 
 .. math::
 
@@ -31,8 +31,8 @@ value function coincides with the GFlowNet log-flow:
 :math:`V^{\pi^\star}(s_0) = \log Z^\star`.
 
 
-This module holds the stateless tensor math built on top of that reward for critic (value-function) training in SAC
-approaches: one-step soft returns, reward-to-go, soft state values, and Generalized Advantage Estimation. It is used by
+This module holds the stateless tensor math built on top of that reward for value-function training in policy-gradient 
+approaches: one-step soft returns, reward-to-go, soft state values, and Generalized Advantage Estimation. It is used by 
 :mod:`gfn.gflownet.policy_gradient`, and is deliberately free of module state so each piece can be tested against its 
 defining equation. The implementation follows the Soft-RL formulation of Zykova-Myzina et al. (2026), which reproduces 
 formulations previously established in GFN-PG (Niu et al., ICML 2024) and Sub-EB (Niu et al., ICLR 2026).
