@@ -51,6 +51,9 @@ References:
     Schulman et al. "High-Dimensional Continuous Control Using Generalized
     Advantage Estimation" (ICLR 2016, arXiv:1506.02438) - GAE.
 
+    Tiapkin et al. "Generative Flow Networks as Entropy-Regularized RL"
+    (AISTATS 2024, arXiv:2310.12934) — Soft Q-Learning connections
+
     Zykova-Myzina et al. "Proximal Policy Optimization for Amortized Discrete
     Sampling" (2026, arXiv:2606.15793) — Eqs. 7, 9, 10, 12, 13.
 
