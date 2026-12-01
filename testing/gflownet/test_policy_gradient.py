@@ -537,6 +537,7 @@ def test_sub_eb_critic_trains_the_value_function_and_backward_policy(setup):
         ids = [id(p) for p in gfn.parameters()]
         assert len(ids) == len(set(ids))
 
+
 def test_sub_eb_requires_a_value_function(setup):
     """A balance-based critic objective with no critic is a configuration error."""
     _, pf, pb, _, _ = setup
