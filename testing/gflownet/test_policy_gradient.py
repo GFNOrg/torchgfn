@@ -538,27 +538,6 @@ def test_sub_eb_critic_trains_the_value_function_and_backward_policy(setup):
         assert len(ids) == len(set(ids))
 
 
-def _assert_sub_eb_joint_gradients(setup, gflownet_cls):
-    """Check that joint Sub-EB trains V and PB while keeping rollout PF frozen."""
-    env, pf, pb, logV, traj = setup
-    gfn = gflownet_cls(pf=pf, pb=pb, logV=logV, critic_loss="sub_eb")
-    batch = gfn.to_training_samples(traj)
-
-    loss = gfn.value_loss(env, batch, train_pb=True)
-    assert torch.isfinite(loss)
-    gfn.zero_grad()
-    loss.backward()
-
-    for estimator in (logV, pb):
-        gradients = [p.grad for p in estimator.parameters()]
-        assert gradients
-        assert all(grad is not None and torch.isfinite(grad).all() for grad in gradients)
-        assert any(grad is not None and grad.abs().sum() > 0 for grad in gradients)
-
-    assert all(p.grad is None for p in pf.parameters())
-
-
-
 def test_sub_eb_requires_a_value_function(setup):
     """A balance-based critic objective with no critic is a configuration error."""
     _, pf, pb, _, _ = setup
