@@ -10,8 +10,11 @@ joint optimization of the value function and backward policy.
 This implementation follows the two algorithms of Zykova-Myzina et al., "Proximal Policy Optimization 
 for Amortized Discrete Sampling" (2026, arXiv:2606.15793). Their Algorithm 1 reproduces VPG, and the 
 soft value and advantage identities used here are equal to those in Niu et al. (ICLR 2026). Algorithm 
-2 describes Ent-PPO. The Ent-PPO objective can be derived by applying standard PPO approximations 
-(Schulman et al., 2017, arXiv:1707.06347) to the Soft-TRPO objective.
+2 describes Ent-PPO, which can be viewed as a PPO surrogate to Soft-TRPO in Niu et al. (ICML 2024): 
+it applys standard PPO clipped importance ratio (Schulman et al., 2017, arXiv:1707.06347) and replaces 
+the forward-KL trust-region constraint with a reverse-KL penalty.
+
+
 
 - :class:`PolicyGradientGFlowNet` — Vanilla Policy Gradient (their Algorithm 1) with a
   selectable advantage estimator: the full soft return, reward-to-go, reward-to-go with a
