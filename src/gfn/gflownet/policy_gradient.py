@@ -538,9 +538,7 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
                 batch carries no rollout-time log-probabilities.
         """
         if train_pb and self._sub_eb is None:
-            raise ValueError(
-                "train_pb=True requires critic_loss='sub_eb'."
-            )
+            raise ValueError("train_pb=True requires critic_loss='sub_eb'.")
         batch = self._require_prepared(trajectories)
         if self.logV is None:
             return torch.zeros((), device=batch.device)
