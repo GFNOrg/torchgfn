@@ -512,25 +512,30 @@ def test_gradients_reach_the_right_parameters(setup):
     assert all(p.grad is None or p.grad.abs().sum() == 0 for p in pf.parameters())
 
 
-def test_sub_eb_critic_trains_only_the_value_function(setup):
-    """The Sub-EB objective is evaluated with the policies frozen (Eqs. 14-15)."""
+def test_sub_eb_critic_trains_the_value_function_and_backward_policy(setup):
+    """Sub-EB trains the value function and optionally the backward policy, while keeping the forward policy frozen."""
     env, pf, pb, logV, traj = setup
-    gfn = PolicyGradientGFlowNet(
-        pf=pf, pb=pb, logV=logV, advantage="gae", critic_loss="sub_eb"
-    )
-    batch = gfn.to_training_samples(traj)
-    loss = gfn.value_loss(env, batch)
-    assert torch.isfinite(loss)
+    for gflownet_cls in (PolicyGradientGFlowNet, EntPPOGFlowNet):
+        gfn = gflownet_cls(pf=pf, pb=pb, logV=logV, critic_loss="sub_eb")
+        batch = gfn.to_training_samples(traj)
 
-    gfn.zero_grad()
-    loss.backward()
-    assert any(p.grad is not None and p.grad.abs().sum() > 0 for p in logV.parameters())
-    assert all(p.grad is None or p.grad.abs().sum() == 0 for p in pf.parameters())
-    assert all(p.grad is None or p.grad.abs().sum() == 0 for p in pb.parameters())
+        for train_pb in (False, True):
+            gfn.zero_grad(set_to_none=True)
+            loss = gfn.value_loss(env, batch, train_pb=train_pb)
+            assert torch.isfinite(loss)
+            loss.backward()
 
-    # Sharing pf/pb/logV with the internal SubTB must not duplicate parameters.
-    ids = [id(p) for p in gfn.parameters()]
-    assert len(ids) == len(set(ids))
+            for estimator in ((logV, pb) if train_pb else (logV,)):
+                gradients = [p.grad for p in estimator.parameters()]
+                assert any(grad is not None and grad.abs().sum() > 0 for grad in gradients)
+
+            assert all(p.grad is None or p.grad.abs().sum() == 0 for p in pf.parameters())
+            if not train_pb:
+                assert all(p.grad is None or p.grad.abs().sum() == 0 for p in pb.parameters())
+
+        # Sharing pf/pb/logV with the internal SubTB must not duplicate parameters.
+        ids = [id(p) for p in gfn.parameters()]
+        assert len(ids) == len(set(ids))
 
 
 def test_sub_eb_requires_a_value_function(setup):

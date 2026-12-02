@@ -94,19 +94,19 @@ A variant of TB designed for posterior fine-tuning from a pre-trained prior. Use
 
 ---
 
-### Soft Policy Gradient (VPG)
+### Soft Policy Gradient
 
 **Class:** `PolicyGradientGFlowNet`
 
-Trains the forward policy as an entropy-regularized RL agent instead of enforcing a balance condition. With a fixed backward policy, GFlowNet training is equivalent to soft RL at `α = γ = 1` under the per-step reward `log P_B(s_t | s_{t+1})`, plus `log R(x)` on the exit transition; the soft value function is the GFlowNet log-flow, and `V(s_0) = log Z`. Policy-gradient GFlowNet training, with VPG and a TRPO objective, was introduced in [GFlowNet Training by Policy Gradients](https://arxiv.org/abs/2408.05885) (Niu et al., ICML 2024); its value and advantage functions equal the soft ones here up to sign and the constant `log Z`. This implementation follows the soft-RL formulation of [Proximal Policy Optimization for Amortized Discrete Sampling](https://arxiv.org/abs/2606.15793).
+Trains the forward policy `π` as a soft (entropy-regularized) RL agents instead of enforcing a balance condition. On the GFlowNet DAG, a backward policy defines an episodic MDP with per-step reward `r(s_t,s_{t+1}):=log P_B(s_t | s_{t+1})`, plus `r(x,s_f):=log R(x)` on the exit transition. GFlowNet training can be formulated as Soft Policy-Gradient([Niu et al., ICLR 2026](https://arxiv.org/abs/2603.01047)), or equivalently Vanilla Policy-Gradient (VPG) optimization under entropy-regularized reward `r(s_t,s_{t+1})-log π(s_{t+1}|s_t)`, where `-log π` is the sample-path form of the policy entropy ([Niu et al., ICML 2024](https://arxiv.org/abs/2408.05885)). In these approaches, the soft value function of the current policy is the GFlowNet optimal log-flow minus the subtrajectory KL divergence starting from the `s`:  ` V^π(s) = log F*(s) - D_{KL}(P^π(τ_{s:}|s), P*(τ_{s:}|s))`, and estimated through critic objectives. The forward policy is improved through policy-gradient updates to reduce the KL divergence. The implementation here follows [Zykova-Myzina et al. (2026)](https://arxiv.org/abs/2606.15793).
 
-Four advantage estimators are available via `advantage=`, in increasing order of sophistication and decreasing variance: `"total"` (the full soft return — this is REINFORCE on the reverse KL, and equals the negated TB score), `"reward_to_go"`, `"baseline"` (reward-to-go minus a learned soft value), and `"gae"` (the default; Generalized Advantage Estimation, `gae_lambda=0.7` in the paper).
+Four advantage estimators are available via `advantage=`, in increasing order of sophistication and decreasing variance: `"total"` (the full soft return — this is REINFORCE on the reverse KL, and equals the negated TB score), `"reward_to_go"`, `"baseline"` (reward-to-go minus a learned soft value), and `"gae"` (the default; Generalized Advantage Estimation, `gae_lambda=0.7`).
 
 **Requires:** Forward policy (PF), backward policy (PB), and — for `"baseline"`/`"gae"` — a soft value estimator (logV) via `ScalarEstimator`.
 
 **When to use:** When you want RL-style variance reduction and multiple gradient steps per rollout. The paper reports that VPG with GAE already beats TB, DB and SubTB on Hypergrid and sequence problems.
 
-**Note:** Unlike the balance objectives, these admit no joint forward/backward loss — changing `P_B` changes the MDP reward itself. Learn `P_B` with `tlm_loss` (Trajectory Likelihood Maximization) as a separate update.
+**Note:** Forward- and backward-policy updates are performed separately in Soft framework. The backward policy P_B can be jointly optimized with the value function using the Sub-EB critic, or updated separately via `tlm_loss` (Trajectory Likelihood Maximization).
 
 **See:** `train_hypergrid_ppo.py` (with `--method vpg --advantage ...`).
 
@@ -116,7 +116,7 @@ Four advantage estimators are available via `advantage=`, in increasing order of
 
 **Class:** `EntPPOGFlowNet`
 
-Proximal Policy Optimization adapted to the soft-RL formulation above, from the same paper. Combines the usual clipped importance ratio with an *analytic* KL penalty against the rollout policy, which falls out of soft policy improvement rather than being imposed on top. After the usual swap to the rollout state distribution, this penalty is the KL term of the performance-difference identity in Niu et al. (2024, proof of Lemma C.2), whose TRPO objective bounds that term by a trust-region radius instead. Standard PPO carries a free entropy coefficient and no cross-entropy term, and its optimum concentrates on `argmax_x R(x)` instead of sampling from `R/Z` — which is why earlier attempts at PPO for GFlowNets reported mode collapse.
+A Proximal Policy Optimization (PPO) surrogate for the Soft-TRPO proprosed by ([Zykova-Myzina et al. (2026)](https://arxiv.org/abs/2606.15793). Derived from the soft performance-difference Lemma in Niu et al. (ICML 2024, Lemma C.2), Soft-TRPO explicitly constrains the KL divergence against updated policy within a trust-region radius. Ent-PPO instead uses the usual clipped importance ratio with an  *analytic* KL penalty in the reverse direction, yielding an unconstrained surrogate. In constrast, standard PPO ([Schulman et al., 2017](https://arxiv.org/pdf/1707.06347)) uses a vanilla advantage function with a policy-entropy bonus, and its optimum concentrates on `argmax_x R(x)` instead of sampling from `R/Z` — which is why earlier attempts at PPO for GFlowNets reported mode collapse.
 
 **Requires:** Forward policy (PF), backward policy (PB), soft value estimator (logV). For the analytic KL, sample with `save_estimator_outputs=True`; `kl_estimator="importance"` is a fallback for policies with no closed-form KL.
 

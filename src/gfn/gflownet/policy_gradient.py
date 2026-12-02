@@ -1,9 +1,20 @@
 r"""Soft policy-gradient GFlowNet objectives: VPG and Entropic PPO.
 
-Implements the two headline methods of Zykova-Myzina et al., "Proximal Policy
-Optimization for Amortized Discrete Sampling" (2026, arXiv:2606.15793), which train the
-GFlowNet forward policy as an entropy-regularized RL agent rather than by enforcing a
-flow-balance condition:
+Policy-gradient training for GFlowNets, including VPG and Soft-TRPO, was introduced by Niu et al.,
+"GFlowNet Training by Policy Gradients" (ICML 2024, arXiv:2408.05885), which trains the GFlowNet
+forward policy as a soft (entropy-regularized) RL agent rather than by enforcing a flow-balance
+condition. The Sub-EB critic, introduced by Niu et al., "Evaluating GFlowNet from Partial Episodes
+for Stable and Flexible Policy-Based Training" (ICLR 2026, arXiv:2603.01047), further allows
+joint optimization of the value function and backward policy.
+
+This implementation follows the two algorithms of Zykova-Myzina et al., "Proximal Policy Optimization
+for Amortized Discrete Sampling" (2026, arXiv:2606.15793). Their Algorithm 1 reproduces VPG, and the
+soft value and advantage identities used here are equal to those in Niu et al. (ICLR 2026). Algorithm
+2 describes Ent-PPO, which can be viewed as a PPO surrogate to Soft-TRPO in Niu et al. (ICML 2024):
+it applys standard PPO clipped importance ratio (Schulman et al., 2017, arXiv:1707.06347) and replaces
+the forward-KL trust-region constraint with a reverse-KL penalty.
+
+
 
 - :class:`PolicyGradientGFlowNet` — Vanilla Policy Gradient (their Algorithm 1) with a
   selectable advantage estimator: the full soft return, reward-to-go, reward-to-go with a
@@ -15,17 +26,11 @@ flow-balance condition:
   clipping (their Fig. 8) are load-bearing, and removing either causes collapse once
   several update epochs are taken per batch.
 
-Policy-gradient GFlowNet training, with VPG and a TRPO objective, was introduced by Niu
-et al., "GFlowNet Training by Policy Gradients" (ICML 2024, arXiv:2408.05885). Their
-value and advantage functions equal the soft ones used here up to sign and the constant
-:math:`\log Z`. After the usual swap to the rollout state distribution, the Ent-PPO KL
-penalty is the KL term of their performance-difference identity (proof of their Lemma
-C.2), which their TRPO bounds by a trust-region radius instead.
 
-The RL correspondence holds at :math:`\alpha = \gamma = 1` with a *fixed* backward policy:
-changing :math:`P_B` changes the MDP reward itself, so these objectives admit no joint
-forward-backward loss. To learn :math:`P_B` alongside them, use :func:`tlm_loss`
-(Trajectory Likelihood Maximization) as a separate update, as the paper does.
+Unlike the Sub-EB critic, the MSE critic requires the fixed backward policy :math:`P_B`,
+since changes to :math:`P_B` alter the TD targets. To learn :math:`P_B` with the MSE
+critic, use :func:`tlm_loss` (Trajectory Likelihood Maximization) as a separate update,
+as the paper does.
 
 Usage sketch (the user owns the optimizer loop, as elsewhere in torchgfn)::
 
@@ -154,9 +159,9 @@ def tlm_loss(
         \qquad
         \nabla_\varphi \mathrm{TLM} = \nabla_\varphi \mathrm{KL}(P_F \,\|\, P_B).
 
-    Objectives derived from the soft-RL formulation (VPG, Ent-PPO) do not admit a joint
-    forward-backward objective, because changing $P_B$ changes the MDP reward itself.
-    TLM sidesteps this by fitting $P_B$ to the trajectory distribution induced by the
+    The MSE critic for value-function training do not naturally support updating
+    backward polices $P_B$, because changing $P_B$ changes the TD residual. TLM
+    sidesteps this by fitting $P_B$ to the trajectory distribution induced by the
     current $P_F$, and can equally be used alongside DB / TB / SubTB.
 
     Only the backward policy receives gradient: the expectation is over trajectories
@@ -234,9 +239,10 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
 
     Attributes:
         pf: The forward policy estimator (the RL agent's policy).
-        pb: The backward policy estimator, which defines the MDP reward and must be held
-            fixed by the policy-gradient update. Train it separately with
-            :func:`tlm_loss` if desired.
+        pb: The backward policy estimator, which defines the MDP reward and is held
+            fixed by the policy-gradient update. It may be optimized jointly with 
+            the value function via ``value_loss(..., train_pb=True)`` or separately 
+            using :func:`tlm_loss`.
         logV: A ScalarEstimator for the soft value $\tilde{V}_\varphi$, or None when the
             selected advantage estimator does not use one. Per the soft-RL dictionary,
             $\tilde{V}^{\pi^\star}(s) = \log \mathcal{F}(s)$ and
@@ -332,7 +338,7 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
             logV.debug = True
 
         # The Sub-EB critic (Eqs. 14-15) is the SubTB residual with log F replaced by V
-        # and the policies frozen, so reuse SubTB rather than reimplementing its
+        # and the forward policies frozen, so reuse SubTB rather than reimplementing its
         # sub-trajectory bookkeeping.
         self._sub_eb: SubTBGFlowNet | None = None
         if critic_loss == "sub_eb":
@@ -505,27 +511,34 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
         env: Env,
         trajectories: PolicyGradientTrajectories,
         reduction: str = "mean",
+        *,
+        train_pb: bool = False,
     ) -> torch.Tensor:
         r"""Fits the soft value function $\tilde{V}_\varphi$ on the frozen targets.
 
         With ``critic_loss="mse"`` this is Algorithm 1 line 7 / Algorithm 2 line 8: mean
         squared error onto $y_t$, averaged over valid steps. With
         ``critic_loss="sub_eb"`` it is instead the Sub-EB balance objective (Eqs. 14-15),
-        evaluated with the policies frozen so that only $\varphi$ receives gradient.
+        evaluated with the policies frozen. When ``train_pb=True``, the Sub-EB objective propagates 
+        gradients to both the value function and the parameterized backward policy.
 
         Args:
             env: The environment the trajectories were sampled from.
             trajectories: A prepared batch from :meth:`to_training_samples`.
             reduction: The reduction method to use.
+            train_pb: Whether to allow the Sub-EB critic loss to update the backward policy 
+            jointly with the value function. Defaults to False.
 
         Returns:
             The critic loss, or a detached zero when the objective uses no critic.
 
         Raises:
             TypeError: If ``trajectories`` has not been prepared.
-            ValueError: If the Sub-EB critic is selected and the batch carries no
-                rollout-time log-probabilities.
+            ValueError: If ``train_pb=True`` without a Sub-EB critic, or if the Sub-EB
+                batch carries no rollout-time log-probabilities.
         """
+        if train_pb and self._sub_eb is None:
+            raise ValueError("train_pb=True requires critic_loss='sub_eb'.")
         batch = self._require_prepared(trajectories)
         if self.logV is None:
             return torch.zeros((), device=batch.device)
@@ -540,8 +553,11 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
                     "batch must come from `to_training_samples`."
                 )
             log_pf = batch.log_probs.detach()
-            with torch.no_grad():
+            if train_pb:
                 log_pb = get_trajectory_pbs(self.pb, batch)
+            else:
+                with torch.no_grad():
+                    log_pb = get_trajectory_pbs(self.pb, batch)
             return self._sub_eb.loss(
                 env,
                 batch,

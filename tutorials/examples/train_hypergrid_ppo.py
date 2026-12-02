@@ -1,9 +1,16 @@
 #!/usr/bin/env python
 r"""Soft policy-gradient GFlowNet training (VPG and Entropic PPO) on HyperGrid.
 
-Reproduces Algorithms 1 and 2 of Zykova-Myzina et al., "Proximal Policy Optimization for
-Amortized Discrete Sampling" (arXiv:2606.15793), which train the forward policy as an
-entropy-regularized RL agent instead of enforcing a flow-balance condition.
+
+Policy-gradient training for GFlowNets, including VPG and Soft-TRPO, was introduced by Niu et al., "GFlowNet Training by
+Policy Gradients" (ICML 2024, arXiv:2408.05885),  which train the forward policy as an soft (entropy-regularized) RL agent
+instead of enforcing a flow-balance condition. The Sub-EB critic, introduced by Niu et al., "Evaluating GFlowNet from
+Partial Episodes for Stable and Flexible Policy-Based Training" (ICLR 2026, arXiv:2603.01047), further supports joint
+optimization of the value function and backward policy.
+
+This implementation follows Algorithms 1 and 2 of Zykova-Myzina et al., "Proximal Policy Optimization for Amortized
+Discrete Sampling" (2026, arXiv:2606.15793). Algorithm 1 reproduces VPG, Algorithm 2 describes Ent-PPO, whose objective
+can be derived by applying standard PPO approximations (Schulman et al., 2017, arXiv:1707.06347) to the Soft-TRPO.
 
 The outer loop follows Algorithm 2 exactly:
 
@@ -12,10 +19,10 @@ The outer loop follows Algorithm 2 exactly:
        (`gflownet.to_training_samples`).
     3. Take `K` policy-gradient steps on the frozen batch (Ent-PPO's importance ratio and
        KL trust region are what make K > 1 safe).
-    4. Fit the soft value function for `E` epochs of `S` mini-batches each.
-    5. Optionally update the backward policy by Trajectory Likelihood Maximization —
-       the soft-RL objectives admit no joint forward/backward loss, because changing
-       P_B changes the MDP reward itself.
+    4. Fit the soft value function for `E` epochs of `S` mini-batches each. With
+       `--critic sub_eb --learn_pb sub_eb`, jointly fit V and P_B while P_F is fixed.
+    5. Alternatively, update the backward policy separately by Trajectory Likelihood
+       Maximization (`--learn_pb tlm` or `--learn_pb tlm_k`).
 
 Defaults are the paper's tuned Hypergrid configuration (Appendix G): batch size 16,
 policy lr 1e-3, value lr = policy lr / 3, lambda = 0.7, E = 4, S = 2, clip eps = 0.2.
@@ -27,6 +34,9 @@ Example usage:
 
     # VPG, comparing advantage estimators (their Section 5.2).
     python train_hypergrid_ppo.py --method vpg --advantage reward_to_go
+
+    # Joint Sub-EB policy evaluation of V and P_B, with a fixed rollout P_F.
+    python train_hypergrid_ppo.py --method vpg --critic sub_eb --learn_pb sub_eb
 
     # The ablations of their Figs. 7 and 8.
     python train_hypergrid_ppo.py --method ent_ppo --K 8 --no_kl
@@ -86,7 +96,7 @@ def build_gflownet(args, env, preprocessor):
     module_pf = MLP(input_dim=preprocessor.output_dim, output_dim=env.n_actions)
     # P_B is the per-step soft-MDP reward, r(s_t, s_{t+1}) = log P_B(s_t | s_{t+1}).
     # An MLP that no optimizer ever updates would shape that reward by its random
-    # initialization, so it is only built when TLM actually trains it.
+    # initialization, so it is only built when Sub-EB/TLM actually trains it.
     if args.uniform_pb or args.learn_pb == "none":
         module_pb = DiscreteUniform(output_dim=env.n_actions - 1)
     else:
@@ -143,6 +153,8 @@ def main(args) -> dict:
     Returns:
         A dict with the final validation metrics and the number of reward evaluations.
     """
+    if args.learn_pb == "sub_eb" and args.critic != "sub_eb":
+        raise ValueError("--learn_pb sub_eb requires --critic sub_eb.")
     set_seed(args.seed)
     device = torch.device(
         "cuda" if torch.cuda.is_available() and not args.no_cuda else "cpu"
@@ -165,16 +177,24 @@ def main(args) -> dict:
     # Separate optimizers: the policy and the critic take a different number of steps
     # per rollout, and the paper tunes their learning rates independently.
     policy_optimizer = torch.optim.Adam([*gflownet.pf.parameters()], lr=args.lr)
+
+    assert gflownet.pb is not None
+    if gflownet.logV is not None:
+        params = (
+            list(gflownet.logV_parameters()) + list(gflownet.pb.parameters())
+            if args.learn_pb == "sub_eb"
+            else list(gflownet.logV_parameters())
+        )
     value_optimizer = (
-        torch.optim.Adam(gflownet.logV_parameters(), lr=args.lr_value or args.lr / 3)
+        torch.optim.Adam(params, lr=args.lr_value or args.lr / 3)
         if gflownet.logV is not None
         else None
     )
+
     # build_gflownet always provides a backward policy estimator.
-    assert gflownet.pb is not None
     pb_optimizer = (
         torch.optim.Adam(gflownet.pb.parameters(), lr=args.lr)
-        if args.learn_pb != "none" and not args.uniform_pb
+        if args.learn_pb in ("tlm", "tlm_k") and not args.uniform_pb
         else None
     )
 
@@ -212,7 +232,9 @@ def main(args) -> dict:
             for _ in range(args.E):
                 for split in batch_splits(batch, args.S):
                     value_optimizer.zero_grad()
-                    step_loss = gflownet.value_loss(env, split)
+                    step_loss = gflownet.value_loss(
+                        env, split,  train_pb=(args.learn_pb == "sub_eb")
+                    )
                     step_loss.backward()
                     gflownet.assert_finite_gradients()
                     value_loss = step_loss.detach()
@@ -347,10 +369,10 @@ if __name__ == "__main__":
     parser.add_argument(
         "--learn_pb",
         type=str,
-        choices=["none", "tlm", "tlm_k"],
+        choices=["none", "sub_eb", "tlm", "tlm_k"],
         default="none",
-        help="Backward-policy learning: off, one TLM update per iteration, or K "
-        "updates on freshly sampled rollouts",
+        help="Backward-policy learning: off, joint Sub-EB with the value function, "
+        "one TLM update per iteration, or K updates on freshly sampled rollouts",
     )
 
     # Validation.
