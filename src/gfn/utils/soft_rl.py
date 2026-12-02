@@ -1,7 +1,7 @@
 r"""Soft RL quantities for GFlowNet policy-gradient training.
 
 On the GFlowNet DAG, define an episodic MDP whose action at :math:`s_t` is the choice of a child
-:math:`s_{t+1}`, and give it the per-step reward 
+:math:`s_{t+1}`, and give it the per-step reward
 
 .. math::
 
@@ -12,12 +12,12 @@ On the GFlowNet DAG, define an episodic MDP whose action at :math:`s_t` is the c
     \end{cases}
 
 GFlowNet training can be formulated as soft (entropy-regularized) policy gradient (Niu et al., ICLR 2026) or equivalently
-vanilla policy gradient optimization under entropy-regularized reward :math:`r(s_t,s_{t+1})-\log \pi(s_{t+1}|s_t)` (Niu et 
-al., ICML 2024), where :math:`-\log \pi` is the sample-path form of the policy entropy. 
+vanilla policy gradient optimization under entropy-regularized reward :math:`r(s_t,s_{t+1})-\log \pi(s_{t+1}|s_t)` (Niu et
+al., ICML 2024), where :math:`-\log \pi` is the sample-path form of the policy entropy.
 
-The forward policy (actor) :math:`\pi` and its soft value function (critic) :math:`V^\pi` are parameterized and learned 
-separately. The value function captures the KL discrepancy between the current and optimal Sub-trajectory distributions 
-starting from the given state (Eq. 6, Niu et al., 2026). Then, :math:`\pi` is optimized by policy gradients to 
+The forward policy (actor) :math:`\pi` and its soft value function (critic) :math:`V^\pi` are parameterized and learned
+separately. The value function captures the KL discrepancy between the current and optimal Sub-trajectory distributions
+starting from the given state (Eq. 6, Niu et al., 2026). Then, :math:`\pi` is optimized by policy gradients to
 reduce the captured discrepancy.
 
 .. math::
@@ -34,18 +34,18 @@ value function coincides with the GFlowNet log-flow:
 This module holds the stateless tensor math built on top of that reward: one-step soft
 returns, reward-to-go, soft state values, and Generalized Advantage Estimation. It is
 used by :mod:`gfn.gflownet.policy_gradient`, and is deliberately free of module state so
-each piece can be tested against its defining equation. The implementation follows the 
-Soft-RL formulation of Zykova-Myzina et al. (2026), which reproduces formulations previously 
+each piece can be tested against its defining equation. The implementation follows the
+Soft-RL formulation of Zykova-Myzina et al. (2026), which reproduces formulations previously
 established by Niu et al. (ICML 2024, ICLR 2026).
 
 
-References:    
-    Niu et al. "Evaluating GFlowNet from Partial Episodes for Stable and Flexible 
+References:
+    Niu et al. "Evaluating GFlowNet from Partial Episodes for Stable and Flexible
     Policy-based Training" (ICLR 2026, arxiv:2603.01047)
 
     Niu et al. "GFlowNet Training by Policy Gradients" (ICML 2024,
     arXiv:2408.05885) — their :math:`V_F` and :math:`A_F` equal the soft value and
-    advantage here up to sign and the normalized term :math:`V^\pi = \log Z - V_F` 
+    advantage here up to sign and the normalized term :math:`V^\pi = \log Z - V_F`
     and :math:`A^\pi = -A_F`, where :math:`\log Z` estimates :math:`\log Z^\star`.
 
     Schulman et al. "High-Dimensional Continuous Control Using Generalized
