@@ -154,9 +154,7 @@ def main(args) -> dict:
         A dict with the final validation metrics and the number of reward evaluations.
     """
     if args.learn_pb == "sub_eb" and args.critic != "sub_eb":
-        raise ValueError(
-            "--learn_pb sub_eb requires --critic sub_eb."
-        )
+        raise ValueError("--learn_pb sub_eb requires --critic sub_eb.")
     set_seed(args.seed)
     device = torch.device(
         "cuda" if torch.cuda.is_available() and not args.no_cuda else "cpu"
@@ -188,7 +186,7 @@ def main(args) -> dict:
             else list(gflownet.logV_parameters())
         )
     value_optimizer = (
-        torch.optim.Adam(params,lr=args.lr_value or args.lr / 3)
+        torch.optim.Adam(params, lr=args.lr_value or args.lr / 3)
         if gflownet.logV is not None
         else None
     )
@@ -234,7 +232,9 @@ def main(args) -> dict:
             for _ in range(args.E):
                 for split in batch_splits(batch, args.S):
                     value_optimizer.zero_grad()
-                    step_loss = gflownet.value_loss(env, split,  train_pb=(args.learn_pb == "sub_eb"))
+                    step_loss = gflownet.value_loss(
+                        env, split,  train_pb=(args.learn_pb == "sub_eb")
+                    )
                     step_loss.backward()
                     gflownet.assert_finite_gradients()
                     value_loss = step_loss.detach()
