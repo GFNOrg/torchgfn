@@ -1,17 +1,17 @@
 r"""Soft policy-gradient GFlowNet objectives: VPG and Entropic PPO.
 
 Policy-gradient training for GFlowNets, including VPG and Soft-TRPO, was introduced by Niu et al.,
-"GFlowNet Training by Policy Gradients" (ICML 2024, arXiv:2408.05885), which trains the GFlowNet 
-forward policy as a soft (entropy-regularized) RL agent rather than by enforcing a flow-balance 
-condition. The Sub-EB critic, introduced by Niu et al., "Evaluating GFlowNet from Partial Episodes 
+"GFlowNet Training by Policy Gradients" (ICML 2024, arXiv:2408.05885), which trains the GFlowNet
+forward policy as a soft (entropy-regularized) RL agent rather than by enforcing a flow-balance
+condition. The Sub-EB critic, introduced by Niu et al., "Evaluating GFlowNet from Partial Episodes
 for Stable and Flexible Policy-Based Training" (ICLR 2026, arXiv:2603.01047), further allows
 joint optimization of the value function and backward policy.
 
-This implementation follows the two algorithms of Zykova-Myzina et al., "Proximal Policy Optimization 
-for Amortized Discrete Sampling" (2026, arXiv:2606.15793). Their Algorithm 1 reproduces VPG, and the 
-soft value and advantage identities used here are equal to those in Niu et al. (ICLR 2026). Algorithm 
-2 describes Ent-PPO, which can be viewed as a PPO surrogate to Soft-TRPO in Niu et al. (ICML 2024): 
-it applys standard PPO clipped importance ratio (Schulman et al., 2017, arXiv:1707.06347) and replaces 
+This implementation follows the two algorithms of Zykova-Myzina et al., "Proximal Policy Optimization
+for Amortized Discrete Sampling" (2026, arXiv:2606.15793). Their Algorithm 1 reproduces VPG, and the
+soft value and advantage identities used here are equal to those in Niu et al. (ICLR 2026). Algorithm
+2 describes Ent-PPO, which can be viewed as a PPO surrogate to Soft-TRPO in Niu et al. (ICML 2024):
+it applys standard PPO clipped importance ratio (Schulman et al., 2017, arXiv:1707.06347) and replaces
 the forward-KL trust-region constraint with a reverse-KL penalty.
 
 
@@ -27,9 +27,9 @@ the forward-KL trust-region constraint with a reverse-KL penalty.
   several update epochs are taken per batch.
 
 
-Unlike the Sub-EB critic, the MSE critic requires the fixed backward policy :math:`P_B`, 
+Unlike the Sub-EB critic, the MSE critic requires the fixed backward policy :math:`P_B`,
 since changes to :math:`P_B` alter the TD targets. To learn :math:`P_B` with the MSE
-critic, use :func:`tlm_loss` (Trajectory Likelihood Maximization) as a separate update, 
+critic, use :func:`tlm_loss` (Trajectory Likelihood Maximization) as a separate update,
 as the paper does.
 
 Usage sketch (the user owns the optimizer loop, as elsewhere in torchgfn)::
@@ -159,8 +159,8 @@ def tlm_loss(
         \qquad
         \nabla_\varphi \mathrm{TLM} = \nabla_\varphi \mathrm{KL}(P_F \,\|\, P_B).
 
-    The MSE critic for value-function training do not naturally support  
-    updating backward polices $P_B$, because changing $P_B$ changes the TD residual. TLM 
+    The MSE critic for value-function training do not naturally support updating
+    backward polices $P_B$, because changing $P_B$ changes the TD residual. TLM
     sidesteps this by fitting $P_B$ to the trajectory distribution induced by the
     current $P_F$, and can equally be used alongside DB / TB / SubTB.
 
