@@ -1,30 +1,23 @@
 #!/usr/bin/env python
 r"""Soft policy-gradient GFlowNet training (VPG and Entropic PPO) on HyperGrid.
 
+Uses Tiapkin et al.'s soft-RL reduction (AISTATS 2024, arXiv:2310.12934) and
+Niu et al.'s GFlowNet policy-gradient framework (ICML 2024, arXiv:2408.05885).
+The actor objectives follow Zykova-Myzina et al. (2026, arXiv:2606.15793v2).
+Joint Sub-EB uses the critic of Niu, Wu, and Qian (ICLR 2026, arXiv:2603.01047).
 
-Policy-gradient training for GFlowNets, including VPG and Soft-TRPO, was introduced by Niu et al., "GFlowNet Training by
-Policy Gradients" (ICML 2024, arXiv:2408.05885),  which train the forward policy as an soft (entropy-regularized) RL agent
-instead of enforcing a flow-balance condition. The Sub-EB critic, introduced by Niu et al., "Evaluating GFlowNet from
-Partial Episodes for Stable and Flexible Policy-Based Training" (ICLR 2026, arXiv:2603.01047), further supports joint
-optimization of the value function and backward policy.
-
-This implementation follows Algorithms 1 and 2 of Zykova-Myzina et al., "Proximal Policy Optimization for Amortized
-Discrete Sampling" (2026, arXiv:2606.15793). Algorithm 1 reproduces VPG, Algorithm 2 describes Ent-PPO, whose objective
-can be derived by applying standard PPO approximations (Schulman et al., 2017, arXiv:1707.06347) to the Soft-TRPO.
-
-The outer loop follows Algorithm 2 exactly:
+Each rollout runs the actor updates before the critic updates.
 
     1. Roll out `batch_size` trajectories under the current policy.
     2. Freeze the soft rewards, GAE advantages and value-fit targets for that batch
        (`gflownet.to_training_samples`).
-    3. Take `K` policy-gradient steps on the frozen batch (Ent-PPO's importance ratio and
-       KL trust region are what make K > 1 safe).
+    3. Take one on-policy VPG step by default or `K` Ent-PPO steps on the frozen batch.
     4. Fit the soft value function for `E` epochs of `S` mini-batches each. With
        `--critic sub_eb --learn_pb sub_eb`, jointly fit V and P_B while P_F is fixed.
     5. Alternatively, update the backward policy separately by Trajectory Likelihood
-       Maximization (`--learn_pb tlm` or `--learn_pb tlm_k`).
+       Maximization (Gritsaev et al., arXiv:2410.15474).
 
-Defaults are the paper's tuned Hypergrid configuration (Appendix G): batch size 16,
+Defaults are the paper's tuned Hypergrid configuration (Appendix H): batch size 16,
 policy lr 1e-3, value lr = policy lr / 3, lambda = 0.7, E = 4, S = 2, clip eps = 0.2.
 
 Example usage:
@@ -38,7 +31,7 @@ Example usage:
     # Joint Sub-EB policy evaluation of V and P_B, with a fixed rollout P_F.
     python train_hypergrid_ppo.py --method vpg --critic sub_eb --learn_pb sub_eb
 
-    # The ablations of their Figs. 7 and 8.
+    # The ablations of their Figs. 14 and 15.
     python train_hypergrid_ppo.py --method ent_ppo --K 8 --no_kl
     python train_hypergrid_ppo.py --method ent_ppo --K 8 --no_clip
 
@@ -155,6 +148,9 @@ def main(args) -> dict:
     """
     if args.learn_pb == "sub_eb" and args.critic != "sub_eb":
         raise ValueError("--learn_pb sub_eb requires --critic sub_eb.")
+    if args.learn_pb == "sub_eb" and args.uniform_pb:
+        raise ValueError("--learn_pb sub_eb requires a trainable backward policy.")
+    policy_steps = args.K if args.K is not None else (1 if args.method == "vpg" else 4)
     set_seed(args.seed)
     device = torch.device(
         "cuda" if torch.cuda.is_available() and not args.no_cuda else "cpu"
@@ -218,7 +214,7 @@ def main(args) -> dict:
         batch = gflownet.to_training_samples(trajectories)
 
         # 3. K policy-gradient epochs on the frozen batch.
-        for _ in range(args.K):
+        for _ in range(policy_steps):
             policy_optimizer.zero_grad()
             policy_loss = gflownet.policy_loss(batch)
             policy_loss.backward()
@@ -233,17 +229,17 @@ def main(args) -> dict:
                 for split in batch_splits(batch, args.S):
                     value_optimizer.zero_grad()
                     step_loss = gflownet.value_loss(
-                        env, split,  train_pb=(args.learn_pb == "sub_eb")
+                        env, split, train_pb=(args.learn_pb == "sub_eb")
                     )
                     step_loss.backward()
                     gflownet.assert_finite_gradients()
                     value_loss = step_loss.detach()
                     value_optimizer.step()
 
-        # 5. Backward-policy learning by TLM (Eq. 24). These rollouts consume no reward
+        # 5. Backward-policy learning by TLM (Eq. 23). These rollouts consume no reward
         #    evaluations: the TLM objective never touches R.
         if pb_optimizer is not None:
-            n_pb_updates = args.K if args.learn_pb == "tlm_k" else 1
+            n_pb_updates = policy_steps if args.learn_pb == "tlm_k" else 1
             for _ in range(n_pb_updates):
                 pb_trajectories = (
                     trajectories
@@ -313,12 +309,12 @@ if __name__ == "__main__":
     parser.add_argument(
         "--no_kl",
         action="store_true",
-        help="Ablation: drop the analytic KL, reducing Ent-PPO to naive PPO (Fig. 7)",
+        help="Ablation: drop the analytic KL, reducing Ent-PPO to naive PPO (Fig. 14)",
     )
     parser.add_argument(
         "--no_clip",
         action="store_true",
-        help="Ablation: drop the ratio clipping (Fig. 8)",
+        help="Ablation: drop the ratio clipping (Fig. 15)",
     )
     parser.add_argument(
         "--kl_estimator",
@@ -332,13 +328,16 @@ if __name__ == "__main__":
         type=str,
         choices=["mse", "sub_eb"],
         default="mse",
-        help="Value-function objective: MSE regression, or Sub-EB balance (Eq. 15)",
+        help="Value-function objective: MSE regression, or Sub-EB balance (Eq. 14)",
     )
 
     # Optimization.
     parser.add_argument("--batch_size", type=int, default=16, help="Trajectories/batch")
     parser.add_argument(
-        "--K", type=int, default=4, help="Policy update epochs per rollout batch"
+        "--K",
+        type=int,
+        default=None,
+        help="Actor steps per rollout (VPG: 1, Ent-PPO: 4). Extra VPG steps reuse stale data.",
     )
     parser.add_argument(
         "--E", type=int, default=4, help="Value-network epochs per rollout batch"

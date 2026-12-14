@@ -1,7 +1,7 @@
 r"""Soft RL quantities for GFlowNet policy-gradient training.
 
-On the GFlowNet DAG, define an episodic MDP whose action at :math:`s_t` is the choice of a child
-:math:`s_{t+1}`, and give it the per-step reward
+Tiapkin et al. (2024, Theorem 1) reduce GFlowNet training with fixed :math:`P_B`
+to soft RL at :math:`\alpha = \gamma = 1` using the per-step reward.
 
 .. math::
 
@@ -11,37 +11,22 @@ On the GFlowNet DAG, define an episodic MDP whose action at :math:`s_t` is the c
         0,                          & s_t = s_f.
     \end{cases}
 
-GFlowNet training can be formulated as soft (entropy-regularized) policy gradient (Niu et al., ICLR 2026) or equivalently
-vanilla policy gradient optimization under entropy-regularized reward :math:`r(s_t,s_{t+1})-\log \pi(s_{t+1}|s_t)` (Niu et
-al., ICML 2024), where :math:`-\log \pi` is the sample-path form of the policy entropy.
-
-The forward policy (actor) :math:`\pi` and its soft value function (critic) :math:`V^\pi` are parameterized and learned
-separately. The value function captures the KL discrepancy between the current and optimal Sub-trajectory distributions
-starting from the given state (Eq. 6, Niu et al., 2026). Then, :math:`\pi` is optimized by policy gradients to
-reduce the captured discrepancy.
+Niu et al. (ICML 2024) use the equivalent policy-dependent reward
+:math:`r(s_t,s_{t+1})-\log \pi(s_{t+1}|s_t)` for VPG and TRPO. Niu et al.
+(ICLR 2026, Eq. 6) characterize the current soft value using a suffix-trajectory KL:
 
 .. math::
 
     V^\pi(s)    =  \log F^\star(s) - D_{KL}(P^\pi(\tau_{s:}|s), P^\star(\tau_{s:}|s))
 
-At the optimum, the KL term in the soft value function is zero, indicating that the forward policy matches the optimal
-policy and induces the target terminal distribution :math:`R(x) / Z^\star` over terminating states. Consequently, the soft
-value function coincides with the GFlowNet log-flow:
-:math:`V^{\pi^\star}(s) = \log F^\star(s)`, in particular
-:math:`V^{\pi^\star}(s_0) = \log Z^\star`.
-
-
-This module holds the stateless tensor math built on top of that reward: one-step soft
-returns, reward-to-go, soft state values, and Generalized Advantage Estimation. It is
-used by :mod:`gfn.gflownet.policy_gradient`, and is deliberately free of module state so
-each piece can be tested against its defining equation. The implementation follows the
-Soft-RL formulation of Zykova-Myzina et al. (2026), which reproduces formulations previously
-established by Niu et al. (ICML 2024, ICLR 2026).
-
+At the optimum, the KL vanishes and :math:`V^{\pi^\star}(s)=\log F^\star(s)`,
+with :math:`V^{\pi^\star}(s_0)=\log Z^\star` and terminal law :math:`R/Z^\star`
+(Tiapkin et al., Theorem 1 and Proposition 1). This module implements the step
+rewards, returns and advantages used by Zykova-Myzina et al. (2026).
 
 References:
     Niu et al. "Evaluating GFlowNet from Partial Episodes for Stable and Flexible
-    Policy-based Training" (ICLR 2026, arxiv:2603.01047)
+    Policy-based Training" (ICLR 2026, arXiv:2603.01047)
 
     Niu et al. "GFlowNet Training by Policy Gradients" (ICML 2024,
     arXiv:2408.05885) — their :math:`V_F` and :math:`A_F` equal the soft value and
@@ -52,10 +37,10 @@ References:
     Advantage Estimation" (ICLR 2016, arXiv:1506.02438) - GAE.
 
     Tiapkin et al. "Generative Flow Networks as Entropy-Regularized RL"
-    (AISTATS 2024, arXiv:2310.12934) — Soft Q-Learning connections
+    (AISTATS 2024, arXiv:2310.12934) — fixed-backward soft-RL reduction and value identities.
 
     Zykova-Myzina et al. "Proximal Policy Optimization for Amortized Discrete
-    Sampling" (2026, arXiv:2606.15793) — Eqs. 7, 9, 10, 12, 13.
+    Sampling" (2026, arXiv:2606.15793v2) — Eqs. 8, 10–13.
 
 Tensor conventions (matching :class:`~gfn.containers.Trajectories`):
     - ``states`` has batch shape ``(T + 1, N)``, ``actions`` has ``(T, N)``.
@@ -82,7 +67,7 @@ def soft_step_rewards(
     log_rewards: torch.Tensor | None = None,
     log_reward_clip_min: float = -float("inf"),
 ) -> torch.Tensor:
-    r"""Builds the soft-MDP per-step reward $r(s_t, s_{t+1})$ (Eq. 7).
+    r"""Builds the soft-MDP per-step reward $r(s_t, s_{t+1})$ (Eq. 8).
 
     Non-exit transitions are rewarded with $\log P_B(s_t \mid s_{t+1})$; the single exit
     transition $x \to s_f$ is rewarded with $\log R(x)$. This exploits the fact that
@@ -120,7 +105,7 @@ def soft_step_returns(log_pf: torch.Tensor, rewards: torch.Tensor) -> torch.Tens
     r"""Computes the one-step soft return $g_t = r_t - \log \pi_\theta(s_{t+1} \mid s_t)$.
 
     This is the entropy-regularized reward: the $-\log \pi$ term is the sample-path form
-    of the policy entropy (Eq. 9).
+    of the policy entropy (Eq. 10).
 
     Args:
         log_pf: Tensor of shape (T, N) of forward logprobs.
@@ -133,7 +118,7 @@ def soft_step_returns(log_pf: torch.Tensor, rewards: torch.Tensor) -> torch.Tens
 
 
 def reward_to_go(soft_returns: torch.Tensor) -> torch.Tensor:
-    r"""Computes the soft reward-to-go $\hat{R}_t = \sum_{k \geq t} g_k$ (Eq. 10).
+    r"""Computes the soft reward-to-go $\hat{R}_t = \sum_{k \geq t} g_k$ (Eq. 11).
 
     Args:
         soft_returns: Tensor of shape (T, N) from :func:`soft_step_returns`.
@@ -193,7 +178,7 @@ def soft_td_residuals(
     soft_returns: torch.Tensor,
     values: torch.Tensor,
 ) -> torch.Tensor:
-    r"""Computes the soft TD residual $\delta_t = g_t + V(s_{t+1}) - V(s_t)$ (Eq. 12).
+    r"""Computes the soft TD residual $\delta_t = g_t + V(s_{t+1}) - V(s_t)$.
 
     Args:
         soft_returns: Tensor of shape (T, N) from :func:`soft_step_returns`.
