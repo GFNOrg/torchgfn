@@ -111,7 +111,7 @@ class BoxPolar(Env):
         """
         return self.States(states.tensor + actions.tensor)
 
-    def backward_step(self, states: States, actions: Actions) -> States:
+    def _backward_transition(self, states: States, actions: Actions) -> States:
         """Backward step function for the Box environment.
 
         Args:

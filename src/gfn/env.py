@@ -1,6 +1,6 @@
 import warnings
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Dict, Optional, Tuple, Union, cast
+from typing import TYPE_CHECKING, Callable, Dict, Optional, Tuple, TypeVar, Union, cast
 
 if TYPE_CHECKING:
     from gfn.estimators import Estimator
@@ -16,6 +16,8 @@ from gfn.utils.common import default_fill_value_for_dtype, ensure_same_device, s
 
 # Errors
 NonValidActionsError = type("NonValidActionsError", (ValueError,), {})
+
+_StatesT = TypeVar("_StatesT", bound=States)
 
 
 class Env(ABC):
@@ -182,21 +184,21 @@ class Env(ABC):
             A batch of next states.
         """
 
-    @abstractmethod
-    def backward_step(self, states: States, actions: Actions) -> States:
-        """Backward transition function of the environment.
+    def backward_step(self, states: _StatesT, actions: Actions) -> _StatesT:
+        """Return the parents of a batch without modifying its states.
 
-        This method takes a batch of states and actions and returns a batch of previous
-        states. It does not need to check whether the actions are valid or the states are
-        sink states, because the `_backward_step` method wraps it and checks for validity.
-
-        Args:
-            states: A batch of states.
-            actions: A batch of actions.
-
-        Returns:
-            A batch of previous states.
+        Initial states are carried through. In debug mode the actions for the
+        other rows are checked before the transition. Conditions are shared as
+        read-only trajectory context.
         """
+        return cast(
+            _StatesT,
+            self._apply_backward_transition(states, actions, self._backward_transition),
+        )
+
+    def _backward_transition(self, states: States, actions: Actions) -> States:
+        """Compute parents from an owned batch of non-initial states."""
+        raise NotImplementedError("Implement _backward_transition.")
 
     @abstractmethod
     def is_action_valid(
@@ -404,44 +406,44 @@ class Env(ABC):
         return new_states
 
     def _backward_step(self, states: States, actions: Actions) -> States:
-        """Wrapper for the user-defined `backward_step` function.
+        """Run a guarded backward step, including for legacy environment subclasses."""
+        if (
+            type(self).backward_step is Env.backward_step
+            and "backward_step" not in self.__dict__
+        ):
+            return self.backward_step(states, actions)
+        return self._apply_backward_transition(states, actions, self.backward_step)
 
-        This wrapper ensures that the `backward_step` is called only on valid states and
-        actions, and sets the states to the initial state when the action is not valid.
-        It also ensures that the new states are a distinct object from the old states.
-
-        Args:
-            states: A batch of states.
-            actions: A batch of actions.
-
-        Returns:
-            A batch of previous states.
-        """
+    def _apply_backward_transition(
+        self,
+        states: States,
+        actions: Actions,
+        transition: Callable[[States, Actions], States],
+    ) -> States:
+        """Apply the backward transition to the non-initial rows."""
         if self.debug:
             assert states.batch_shape == actions.batch_shape
 
-        # IMPORTANT: .clone() ensures new states are a distinct object from the
-        # old states. The sampler requires this when building trajectories. If you
-        # override this method, you must ensure the returned states are independent.
+        # Clone before selecting rows because graph indexing can share storage.
         new_states = states.clone()
+        if len(new_states):
+            valid_states_idx: torch.Tensor = ~new_states.is_initial_state
+            if self.debug:
+                assert valid_states_idx.shape == new_states.batch_shape
+                assert valid_states_idx.dtype == torch.bool
+            valid_actions = actions[valid_states_idx]
+            valid_states = new_states[valid_states_idx]
 
-        valid_states_idx: torch.Tensor = ~new_states.is_initial_state
-        if self.debug:
-            assert valid_states_idx.shape == new_states.batch_shape
-            assert valid_states_idx.dtype == torch.bool
-        valid_actions = actions[valid_states_idx]
-        valid_states = new_states[valid_states_idx]
+            if (
+                self.debug
+                and len(valid_states)
+                and not self.is_action_valid(valid_states, valid_actions, backward=True)
+            ):
+                raise NonValidActionsError(
+                    "Some actions are not valid in the given states. See `is_action_valid`."
+                )
 
-        if self.debug and not self.is_action_valid(
-            valid_states, valid_actions, backward=True
-        ):
-            raise NonValidActionsError(
-                "Some actions are not valid in the given states. See `is_action_valid`."
-            )
-
-        # Calculate the backward step, and update only the states which are not Done.
-        new_states[valid_states_idx] = self.backward_step(valid_states, valid_actions)
-        # Propagate conditions without re-validation (unchanged from source).
+            new_states[valid_states_idx] = transition(valid_states, valid_actions)
         if states.conditions is not None:
             new_states.conditions = states.conditions
         return new_states
@@ -726,20 +728,6 @@ class DiscreteEnv(Env, ABC):
             The batch of next discrete states.
         """
         new_states = super()._step(states, actions)
-        new_states = cast(DiscreteStates, new_states)
-        return new_states
-
-    def _backward_step(self, states: DiscreteStates, actions: Actions) -> DiscreteStates:
-        """Wrapper for the user-defined `backward_step` function.
-
-        Args:
-            states: The batch of discrete states.
-            actions: The batch of actions.
-
-        Returns:
-            The batch of previous discrete states.
-        """
-        new_states = super()._backward_step(states, actions)
         new_states = cast(DiscreteStates, new_states)
         return new_states
 
@@ -1484,21 +1472,6 @@ class GraphEnv(Env):
 
         Returns:
             A batch of next graph states.
-        """
-
-    @abstractmethod
-    def backward_step(self, states: GraphStates, actions: GraphActions) -> GraphStates:
-        """Backward transition function of the graph environment.
-
-        This method takes a batch of graph states and actions and returns a batch of
-        previous graph states.
-
-        Args:
-            states: A batch of graph states.
-            actions: A batch of graph actions.
-
-        Returns:
-            A batch of previous graph states.
         """
 
     def make_random_states(

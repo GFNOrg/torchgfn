@@ -1,7 +1,7 @@
 """GFlowNet environment for chip placement."""
 
 from dataclasses import dataclass
-from typing import ClassVar, Dict, List, Optional, Sequence, Tuple, cast
+from typing import Callable, ClassVar, Dict, List, Optional, Sequence, Tuple, cast
 
 import torch
 
@@ -13,7 +13,7 @@ from gfn.gym.helpers.chip_design import (
 )
 from gfn.gym.helpers.chip_design import utils as placement_util
 from gfn.gym.helpers.chip_design.utils import cost_info_function, optimize_orientations
-from gfn.states import DiscreteStates
+from gfn.states import DiscreteStates, States
 
 
 @dataclass
@@ -412,12 +412,17 @@ class ChipDesign(DiscreteEnv):
         self.update_masks(new_states)
         return new_states
 
-    def _backward_step(
-        self, states: DiscreteStates, actions: Actions
+    def _apply_backward_transition(
+        self,
+        states: States,
+        actions: Actions,
+        transition: Callable[[States, Actions], States],
     ) -> ChipDesignStates:
-        """Wraps parent _backward_step and updates masks."""
-        new_states = super()._backward_step(states, actions)
-        new_states = cast(ChipDesignStates, new_states)
+        """Refresh masks after assembling the full batch of parents."""
+        new_states = cast(
+            ChipDesignStates,
+            super()._apply_backward_transition(states, actions, transition),
+        )
         self.update_masks(new_states)
         return new_states
 
@@ -453,14 +458,14 @@ class ChipDesign(DiscreteEnv):
             current_node_idx=flat_node_idx.reshape(*batch_shape),
         )
 
-    def backward_step(
+    def _backward_transition(
         self, states: ChipDesignStates, actions: Actions
     ) -> ChipDesignStates:
         """Performs a backward step in the environment."""
         batch_shape = states.batch_shape
         n = states.tensor.shape[:-1].numel()
 
-        flat_tensor = states.tensor.reshape(n, self.n_macros).clone()
+        flat_tensor = states.tensor.reshape(n, self.n_macros)
         flat_node_idx = states.current_node_idx.reshape(n)
 
         rows = torch.arange(n, device=self.device)

@@ -1017,7 +1017,7 @@ class DiffusionSampling(Env):
         next_states_tensor[..., -1] = next_states_tensor[..., -1] + self.dt
         return self.States(next_states_tensor)
 
-    def backward_step(self, states: States, actions: Actions) -> States:
+    def _backward_transition(self, states: States, actions: Actions) -> States:
         """Backward step function for the SimpleGaussianMixtureModel environment.
 
         Args:
@@ -1027,7 +1027,7 @@ class DiffusionSampling(Env):
         Returns:
             The previous states.
         """
-        prev_states_tensor = states.tensor.clone()
+        prev_states_tensor = states.tensor
         prev_states_tensor[..., :-1] = prev_states_tensor[..., :-1] - actions.tensor
         prev_states_tensor[..., -1] = prev_states_tensor[..., -1] - self.dt
         return self.States(prev_states_tensor)

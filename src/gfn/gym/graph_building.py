@@ -166,7 +166,9 @@ class GraphBuilding(GraphEnv):
         # Create a new batch from the updated data list
         return self.States(data_array, device=states.device)
 
-    def backward_step(self, states: GraphStates, actions: GraphActions) -> GraphStates:
+    def _backward_transition(
+        self, states: GraphStates, actions: GraphActions
+    ) -> GraphStates:
         """Performs a backward step in the environment.
 
         Args:
