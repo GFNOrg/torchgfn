@@ -123,7 +123,7 @@ class CodonDesignEnv(DiscreteEnv):
         self,
         states: DiscreteStates,
         actions: Actions,
-    ) -> torch.Tensor:
+    ) -> DiscreteStates:
 
         states_tensor = states.tensor
         batch_size, _seq_len = states_tensor.shape
@@ -134,7 +134,7 @@ class CodonDesignEnv(DiscreteEnv):
             if current_length[i] > 0:
                 new_states[i, current_length[i] - 1] = -1
 
-        return new_states
+        return self.States(new_states)
 
     def update_masks(self, states: DiscreteStates) -> None:
 
