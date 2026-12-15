@@ -346,12 +346,14 @@ class BayesianStructure(GraphBuilding):
             )
         return super().step(states, actions)
 
-    def backward_step(self, states: GraphStates, actions: GraphActions) -> GraphStates:
+    def _backward_transition(
+        self, states: GraphStates, actions: GraphActions
+    ) -> GraphStates:
         if torch.any(actions.action_type == GraphActionType.ADD_NODE):
             raise ValueError(
                 "ADD_NODE action is not supported in BayesianStructure environment."
             )
-        return super().backward_step(states, actions)
+        return super()._backward_transition(states, actions)
 
     def is_action_valid(
         self, states: GraphStates, actions: GraphActions, backward: bool = False

@@ -364,7 +364,7 @@ class NonAutoregressiveBitSequence(DiscreteEnv):
         new_tensor.scatter_(-1, pos, word)
         return self.States(new_tensor)
 
-    def backward_step(
+    def _backward_transition(
         self, states: NonAutoregressiveBitSequenceStates, actions: Actions
     ) -> NonAutoregressiveBitSequenceStates:
         """Undo a word placement by clearing the position back to -1.
@@ -381,7 +381,7 @@ class NonAutoregressiveBitSequence(DiscreteEnv):
             Previous states with the specified positions cleared.
         """
         pos, _ = self._decode_action(actions.tensor)
-        new_tensor = states.tensor.clone()
+        new_tensor = states.tensor
         new_tensor.scatter_(-1, pos, -1)
         return self.States(new_tensor)
 

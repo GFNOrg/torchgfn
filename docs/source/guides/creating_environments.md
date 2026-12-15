@@ -7,7 +7,7 @@ To create a basic discrete environment, you need to:
 
    - `__init__()`: Initialize environment parameters.
    - `step()`: Define how actions modify states going forward.
-   - `backward_step()`: Define how actions modify states going backward.
+   - `_backward_transition()` computes the parent states.
    - `update_masks()`: Define which actions are valid in each state.
    - `reward()` or `log_reward()`: Define the reward function.
 
@@ -48,16 +48,16 @@ within the batch.
 
 In addition, a number of methods must be defined by the user:
 
-+ `env.step(self, states, actions)` accepts a batch of states and actions, and
-  returns a batch of `next_states``. This is used for forward trajectories.
-+ `env.backward_step(self, states, actions)` accepts a batch of `next_states`
-  and actions and returns a batch of `states`. This is used for backward
-  trajectories.
-      + These functions do not need to handle masking for discrete
-        environments, nor checking whether actions are allowed, nor checking
-        whether a state is the sink state, etc... These checks are handled in
-        `Env._step` and `Env._backward_step` functions, that are not implemented
-        by the user.
++ `env.step(self, states, actions)` returns the next states from a batch of
+  states and actions. `Env._step` handles sink states and action validation.
++ `env._backward_transition(self, states, actions)` returns the parent states
+  from a batch of non-initial states and actions. The public
+  `env.backward_step(states, actions)` takes matching batches and gives the
+  transition its own state storage. It carries through initial rows and
+  validates the active actions in debug mode. Existing environments that
+  implement `backward_step` as a kernel still work with the sampler and Flow
+  Matching. Move that kernel to `_backward_transition` to get the same
+  ownership guarantee when calling `backward_step` directly.
 + `env.is_action_valid(self, states, actions, backward)`: This function is used
   to ensure all actions are valid for both forward and backward trajectories
   (these are often different sets of rules) for continuous environments. It
@@ -102,8 +102,8 @@ that implements the `update_masks` method specifying which actions are available
 simply by specifying the required class variables (the shape of an action tensor, the dummy action, and the exit action).
 This method is implemented by default for all `DiscreteEnv`s.
 
-The logic of the environment is handled by the methods `step` and `backward_step`, that need to be implemented,
-which specify how an action changes a state (going forward and backward).
+The `step` and `_backward_transition` methods define how an action changes a
+state in each direction.
 
 For `DiscreteEnv`s, the user can define a `get_states_indices` method that
 assigns a unique integer number to each state, and a `n_states` property that

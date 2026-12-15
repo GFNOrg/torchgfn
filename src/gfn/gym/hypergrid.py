@@ -395,7 +395,9 @@ class HyperGrid(DiscreteEnv):
             assert new_states_tensor.shape == states.tensor.shape
         return self.States(new_states_tensor)
 
-    def backward_step(self, states: DiscreteStates, actions: Actions) -> DiscreteStates:
+    def _backward_transition(
+        self, states: DiscreteStates, actions: Actions
+    ) -> DiscreteStates:
         """Performs a backward step in the environment.
 
         Args:
