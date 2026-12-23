@@ -4,8 +4,9 @@ Usage::
 
     python testing/golden_gate.py --ref <git ref>
 
-Each case builds an environment and a GFlowNet from a fixed seed, samples
-trajectories, and computes the loss and its gradients. The cases run two times, in
+Each case builds an environment and a GFlowNet from a fixed seed, samples forward
+trajectories, computes the loss and its gradients, and samples backward trajectories
+from the terminating states. The cases run two times, in
 two processes: one process imports ``gfn`` from the ``src/`` of the reference commit,
 the other imports it from the local ``src/``. All recorded tensors must be equal bit
 for bit. The exit status is 1 if one tensor is different.
@@ -20,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Callable
 
 import torch
 
@@ -35,7 +37,15 @@ from gfn.gflownet import (
     SubTBGFlowNet,
     TBGFlowNet,
 )
-from gfn.gym import Box, DiscreteEBM, HyperGrid
+from gfn.gym import (
+    BitSequence,
+    Box,
+    DiscreteEBM,
+    HyperGrid,
+    NonAutoregressiveBitSequence,
+    PerfectBinaryTree,
+    SetAddition,
+)
 from gfn.gym.helpers.box_utils import (
     BoxCartesianPBEstimator,
     BoxCartesianPBMLP,
@@ -43,6 +53,7 @@ from gfn.gym.helpers.box_utils import (
     BoxCartesianPFMLP,
 )
 from gfn.preprocessors import IdentityPreprocessor, KHotPreprocessor
+from gfn.samplers import Sampler
 from gfn.utils.common import set_seed
 from gfn.utils.modules import MLP
 
@@ -51,16 +62,39 @@ SEED = 0
 N_TRAJECTORIES = 16
 BOX_N_COMPONENTS = 3
 
-ENV_NAMES = ["HyperGrid", "DiscreteEBM", "Box"]
+ENVS: dict[str, Callable[[], Env]] = {
+    "HyperGrid": lambda: HyperGrid(ndim=2, height=4, validate_modes=False),
+    "DiscreteEBM": lambda: DiscreteEBM(ndim=4),
+    "Box": lambda: Box(delta=0.25),
+    "BitSequence": lambda: BitSequence(word_size=2, seq_size=8, n_modes=2),
+    "NonAutoregressiveBitSequence": lambda: NonAutoregressiveBitSequence(
+        word_size=2, seq_size=8, n_modes=2
+    ),
+    "SetAddition": lambda: SetAddition(
+        n_items=4, max_items=3, reward_fn=lambda x: x.sum(-1).float() + 1.0
+    ),
+    "PerfectBinaryTree": lambda: PerfectBinaryTree(
+        reward_fn=lambda x: x.sum(-1).float() + 1.0, depth=3
+    ),
+}
 LOSS_NAMES = ["TB", "ZVar", "DB", "ModifiedDB", "SubTB", "FM"]
-# Flow matching needs discrete actions. Modified detailed balance needs an
-# environment where each state can terminate.
-UNSUPPORTED = {("Box", "FM"), ("Box", "ModifiedDB"), ("DiscreteEBM", "ModifiedDB")}
+
+
+def _is_supported(env_name: str, loss_name: str) -> bool:
+    """Flow matching needs discrete actions. Modified detailed balance needs an
+    environment where each state can terminate."""
+    if loss_name == "FM":
+        return env_name != "Box"
+    if loss_name == "ModifiedDB":
+        return env_name == "HyperGrid"
+    return True
+
+
 CASES = [
     (env_name, loss_name)
-    for env_name in ENV_NAMES
+    for env_name in ENVS
     for loss_name in LOSS_NAMES
-    if (env_name, loss_name) not in UNSUPPORTED
+    if _is_supported(env_name, loss_name)
 ]
 
 
@@ -68,20 +102,16 @@ def build_case(env_name: str, loss_name: str) -> tuple[Env, GFlowNet]:
     """Builds the environment and the GFlowNet of one case.
 
     Args:
-        env_name: One of ``ENV_NAMES``.
+        env_name: A key of ``ENVS``.
         loss_name: One of ``LOSS_NAMES``.
 
     Returns:
         The environment and the GFlowNet.
     """
-    if env_name == "HyperGrid":
-        env = HyperGrid(ndim=2, height=4, validate_modes=False)
+    env = ENVS[env_name]()
+    if isinstance(env, HyperGrid):
         preprocessor = KHotPreprocessor(env.height, env.ndim)
-    elif env_name == "DiscreteEBM":
-        env = DiscreteEBM(ndim=4)
-        preprocessor = IdentityPreprocessor(output_dim=env.state_shape[-1])
     else:
-        env = Box(delta=0.25)
         preprocessor = IdentityPreprocessor(output_dim=env.state_shape[-1])
     input_dim = preprocessor.output_dim
     assert isinstance(input_dim, int)
@@ -129,11 +159,12 @@ def run_case(env_name: str, loss_name: str) -> dict[str, torch.Tensor]:
     """Runs one case from a fixed seed.
 
     Args:
-        env_name: One of ``ENV_NAMES``.
+        env_name: A key of ``ENVS``.
         loss_name: One of ``LOSS_NAMES``.
 
     Returns:
-        The sampled trajectories, the loss and the gradients, by name.
+        The forward trajectories, the loss, the gradients, and the backward
+        trajectories that start at the terminating states, by name.
     """
     set_seed(SEED)
     env, gflownet = build_case(env_name, loss_name)
@@ -158,6 +189,13 @@ def run_case(env_name: str, loss_name: str) -> dict[str, torch.Tensor]:
     }
     if trajectories.log_probs is not None:
         record["log_probs"] = trajectories.log_probs
+    pb = getattr(gflownet, "pb", None)
+    if pb is not None:
+        backward = Sampler(pb).sample_trajectories(
+            env, states=trajectories.terminating_states
+        )
+        record["backward_states"] = _as_tensor(backward.states)
+        record["backward_actions"] = _as_tensor(backward.actions)
     return {name: tensor.detach().clone() for name, tensor in record.items()}
 
 

@@ -6,7 +6,8 @@ E.g., it does not count `tutorials/examples/test_scripts.py`.
 
 `golden_gate.py` checks that a change does not change numbers. It runs a fixed set
 of seeded cases (environment, loss) on a reference commit and on the local checkout,
-and compares the sampled trajectories, the losses and the gradients bit for bit.
+and compares the forward and backward trajectories, the losses and the gradients
+bit for bit.
 
 ```bash
 python testing/golden_gate.py --ref origin/master
