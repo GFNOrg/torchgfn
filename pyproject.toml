@@ -27,7 +27,7 @@ linear-attention-transformer = ">=0.19.1"
 numpy = "<2.*"
 python = "^3.10"
 tensordict = ">=0.6.1"
-torch = ">=2.6.0"
+torch = ">=2.6.0,<2.16"
 torch_geometric = ">=2.6.1"
 dill = ">=0.3.8"
 
