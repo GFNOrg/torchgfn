@@ -405,10 +405,16 @@ class ChipDesign(DiscreteEnv):
         self.update_masks(states)
         return states
 
-    def _step(self, states: DiscreteStates, actions: Actions) -> ChipDesignStates:
-        """Wraps parent _step and updates masks."""
-        new_states = super()._step(states, actions)
-        new_states = cast(ChipDesignStates, new_states)
+    def _apply_transition(
+        self,
+        states: States,
+        actions: Actions,
+        transition: Callable[[States, Actions], States],
+    ) -> ChipDesignStates:
+        """Refresh masks after assembling the full batch of children."""
+        new_states = cast(
+            ChipDesignStates, super()._apply_transition(states, actions, transition)
+        )
         self.update_masks(new_states)
         return new_states
 
@@ -426,7 +432,9 @@ class ChipDesign(DiscreteEnv):
         self.update_masks(new_states)
         return new_states
 
-    def step(self, states: ChipDesignStates, actions: Actions) -> ChipDesignStates:
+    def _transition(
+        self, states: ChipDesignStates, actions: Actions
+    ) -> ChipDesignStates:
         """Performs a forward step in the environment."""
         batch_shape = states.batch_shape
         n = states.tensor.shape[:-1].numel()

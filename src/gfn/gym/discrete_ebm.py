@@ -197,7 +197,7 @@ class DiscreteEBM(DiscreteEnv):
         """
         return actions == self.n_actions - 1
 
-    def step(self, states: States, actions: Actions) -> States:
+    def _transition(self, states: States, actions: Actions) -> States:
         """Performs a step.
 
         Args:

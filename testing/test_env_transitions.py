@@ -82,10 +82,23 @@ def test_transitions_leave_input_states_unchanged(name):
 
     s0 = env.reset(batch_shape=(BATCH_SIZE,))
     s0_before = deepcopy(s0)
-    s1 = env._step(s0, actions)
+    s1 = env.step(s0, actions)
     _assert_unchanged(s0_before, s0)
 
     s1_before = deepcopy(s1)
-    s0_again = env._backward_step(s1, actions)
+    s0_again = env.backward_step(s1, actions)
     _assert_unchanged(s1_before, s1)
     assert torch.equal(s0_again.tensor, s0.tensor)
+
+
+def test_legacy_step_override_warns_and_keeps_the_sampler_guard():
+    with pytest.warns(DeprecationWarning, match="_transition"):
+
+        class LegacyHyperGrid(HyperGrid):
+            def step(self, states, actions):
+                return self._transition(states, actions)
+
+    env = LegacyHyperGrid(ndim=2, height=8, validate_modes=False)
+    actions = env.Actions(_discrete(0, env.n_actions - 1))
+    next_states = env._step(env.reset(batch_shape=(2,)), actions)
+    assert next_states.tensor.tolist() == [[1, 0], env.sf.tolist()]

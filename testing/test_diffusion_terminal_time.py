@@ -161,9 +161,7 @@ def test_env_step_rejects_non_exit_at_terminal_time():
 
     # A non-exit (finite) action should be rejected by the env debug check.
     drift_action = torch.zeros(1, s_dim)
-    from gfn.actions import Actions
-
-    actions = Actions(drift_action)
+    actions = env.Actions(drift_action)
     with pytest.raises(AssertionError, match="exit actions"):
         env.step(terminal_states, actions)
 

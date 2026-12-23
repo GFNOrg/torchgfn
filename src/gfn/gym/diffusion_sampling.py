@@ -989,7 +989,7 @@ class DiffusionSampling(Env):
 
         return out
 
-    def step(self, states: States, actions: Actions) -> States:
+    def _transition(self, states: States, actions: Actions) -> States:
         """Step function for the SimpleGaussianMixtureModel environment.
 
         Args:

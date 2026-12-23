@@ -897,12 +897,6 @@ def test_chip_design():
 
 
 class _DummyEnv(Env):
-    def step(self, states, actions):  # pragma: no cover - not used in this test
-        return states
-
-    def backward_step(self, states, actions):  # pragma: no cover - not used
-        return states
-
     def is_action_valid(
         self, states, actions, backward: bool = False
     ) -> bool:  # noqa: ARG002

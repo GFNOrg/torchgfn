@@ -343,7 +343,7 @@ class NonAutoregressiveBitSequence(DiscreteEnv):
         word = action % self.n_words
         return pos, word
 
-    def step(
+    def _transition(
         self, states: NonAutoregressiveBitSequenceStates, actions: Actions
     ) -> NonAutoregressiveBitSequenceStates:
         """Place a word at the specified position.

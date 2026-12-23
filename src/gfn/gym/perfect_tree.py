@@ -195,7 +195,7 @@ class PerfectBinaryTree(DiscreteEnv):
         ).reshape(-1, 1)
         return self.States(next_states_tns)
 
-    def step(self, states: DiscreteStates, actions: Actions) -> DiscreteStates:
+    def _transition(self, states: DiscreteStates, actions: Actions) -> DiscreteStates:
         """Performs a step in the environment.
 
         Args:

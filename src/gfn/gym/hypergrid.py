@@ -380,7 +380,7 @@ class HyperGrid(DiscreteEnv):
         )
         return self.States(tensor, conditions=conditions, debug=debug)
 
-    def step(self, states: DiscreteStates, actions: Actions) -> DiscreteStates:
+    def _transition(self, states: DiscreteStates, actions: Actions) -> DiscreteStates:
         """Performs a step in the environment.
 
         Args:

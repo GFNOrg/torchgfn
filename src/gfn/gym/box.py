@@ -99,7 +99,7 @@ class BoxPolar(Env):
             debug=debug,
         )
 
-    def step(self, states: States, actions: Actions) -> States:
+    def _transition(self, states: States, actions: Actions) -> States:
         """Step function for the Box environment.
 
         Args:

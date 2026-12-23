@@ -168,21 +168,39 @@ class Env(ABC):
             batch_shape, device=self.device, debug=self.debug
         )
 
-    @abstractmethod
-    def step(self, states: States, actions: Actions) -> States:
-        """Forward transition function of the environment.
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        for name, kernel in (
+            ("step", "_transition"),
+            ("backward_step", "_backward_transition"),
+        ):
+            if name in cls.__dict__:
+                warnings.warn(
+                    f"{cls.__name__} overrides `{name}`. Implement `{kernel}` "
+                    f"instead, so that `{name}` keeps its checks.",
+                    DeprecationWarning,
+                    stacklevel=2,
+                )
 
-        This method takes a batch of states and actions and returns a batch of next
-        states. It does not need to check whether the actions are valid or the states are
-        sink states, because the `_step` method wraps it and checks for validity.
+    def step(self, states: _StatesT, actions: Actions) -> _StatesT:
+        """Returns the children of a batch without modifying its states.
+
+        Sink states are carried through, and exit actions give sink states. In
+        debug mode the actions for the other rows are checked before the
+        transition. Conditions are shared as read-only trajectory context.
 
         Args:
-            states: A batch of states.
-            actions: A batch of actions.
+            states: A batch of states, with a batch shape of length 1.
+            actions: A batch of actions with the same batch shape.
 
         Returns:
             A batch of next states.
         """
+        return cast(_StatesT, self._apply_transition(states, actions, self._transition))
+
+    def _transition(self, states: States, actions: Actions) -> States:
+        """Compute children from an owned batch of non-sink states and non-exit actions."""
+        raise NotImplementedError("Implement _transition.")
 
     def backward_step(self, states: _StatesT, actions: Actions) -> _StatesT:
         """Return the parents of a batch without modifying its states.
@@ -340,20 +358,22 @@ class Env(ABC):
             "`sample_conditions` method is not implemented for this environment."
         )
 
-    def _step(self, states: States, actions: Actions) -> States:
-        """Wrapper for the user-defined `step` function.
+    def _has_legacy_step(self) -> bool:
+        return type(self).step is not Env.step or "step" in self.__dict__
 
-        This wrapper ensures that the `step` is called only on valid states and actions,
-        and sets the states to the sink state when the action is exit. It also ensures
-        that the new states are a distinct object from the old states.
+    def _step(self, states: _StatesT, actions: Actions) -> _StatesT:
+        """Run a guarded step, including for legacy environment subclasses."""
+        if not self._has_legacy_step():
+            return self.step(states, actions)
+        return cast(_StatesT, self._apply_transition(states, actions, self.step))
 
-        Args:
-            states: A batch of states.
-            actions: A batch of actions.
-
-        Returns:
-            A batch of next states.
-        """
+    def _apply_transition(
+        self,
+        states: States,
+        actions: Actions,
+        transition: Callable[[States, Actions], States],
+    ) -> States:
+        """Apply the transition to the rows that are not sink and do not exit."""
         if self.debug:
             # Debug-only guards to avoid graph breaks in compiled runs.
             assert states.batch_shape == actions.batch_shape
@@ -386,7 +406,7 @@ class Env(ABC):
         not_done_states = states[new_valid_states_idx].clone()
         not_done_actions = actions[new_valid_states_idx]
 
-        not_done_states = self.step(not_done_states, not_done_actions)
+        not_done_states = transition(not_done_states, not_done_actions)
         if self.debug:
             assert isinstance(
                 not_done_states, States
@@ -716,20 +736,6 @@ class DiscreteEnv(Env, ABC):
         assert states.forward_masks is not None and states.backward_masks is not None
         masks_tensor = states.backward_masks if backward else states.forward_masks
         return bool(torch.gather(masks_tensor, 1, actions.tensor).all().item())
-
-    def _step(self, states: DiscreteStates, actions: Actions) -> DiscreteStates:
-        """Wrapper for the user-defined `step` function.
-
-        Args:
-            states: The batch of discrete states.
-            actions: The batch of actions.
-
-        Returns:
-            The batch of next discrete states.
-        """
-        new_states = super()._step(states, actions)
-        new_states = cast(DiscreteStates, new_states)
-        return new_states
 
     @staticmethod
     def _jsd(p: torch.Tensor, q: torch.Tensor) -> float:
@@ -1215,7 +1221,8 @@ class DiscreteEnv(Env, ABC):
                     device=states.device,
                 )
             )
-            children = cast(DiscreteStates, self.step(states[allowed], step_actions))
+            transition = self.step if self._has_legacy_step() else self._transition
+            children = cast(DiscreteStates, transition(states[allowed], step_actions))
             child_indices = self.get_states_indices(children)
             if not isinstance(child_indices, torch.Tensor):
                 # Environments whose index space exceeds int64 return object arrays; such
@@ -1458,21 +1465,6 @@ class GraphEnv(Env):
         states = super().reset(batch_shape, random, sink, seed, conditions=conditions)
         states = cast(GraphStates, states)
         return states
-
-    @abstractmethod
-    def step(self, states: GraphStates, actions: GraphActions) -> GraphStates:
-        """Forward transition function of the graph environment.
-
-        This method takes a batch of graph states and actions and returns a batch of next
-        graph states.
-
-        Args:
-            states: A batch of graph states.
-            actions: A batch of graph actions.
-
-        Returns:
-            A batch of next graph states.
-        """
 
     def make_random_states(
         self,
