@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 import pytest
 import torch
 import torch.nn as nn
+from golden_gate import compare
 
 from gfn.utils.common import (
     Timer,
@@ -411,3 +412,11 @@ def test_isotropic_gaussian_gradient_no_nan():
     assert torch.isfinite(loc.grad).all(), f"loc.grad has NaN/inf: {loc.grad}"
     assert scale.grad is not None, "scale.grad is None"
     assert torch.isfinite(scale.grad).all(), f"scale.grad has NaN/inf: {scale.grad}"
+
+
+def test_golden_gate_compare_reports_only_changed_tensors():
+    same = torch.tensor([1.0, float("nan")])
+    reference = {"case": {"same": same, "changed": torch.zeros(2)}}
+    candidate = {"case": {"same": same.clone(), "changed": torch.tensor([0.0, 1e-7])}}
+    (line,) = compare(reference, candidate)
+    assert line.startswith("case changed")

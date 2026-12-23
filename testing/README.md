@@ -1,3 +1,17 @@
 Code coverage handles this folder only.
 
 E.g., it does not count `tutorials/examples/test_scripts.py`.
+
+## Golden gate
+
+`golden_gate.py` checks that a change does not change numbers. It runs a fixed set
+of seeded cases (environment, loss) on a reference commit and on the local checkout,
+and compares the sampled trajectories, the losses and the gradients bit for bit.
+
+```bash
+python testing/golden_gate.py --ref origin/master
+```
+
+The last line gives the number of cases and the number of differences. The exit
+status is 1 if there is a difference. Run it for each refactor. To add a case, add an
+environment or a loss to `build_case` in that file.
