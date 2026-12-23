@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from typing import ClassVar, List, Optional, Sequence, Tuple, cast
+from typing import Callable, ClassVar, List, Optional, Sequence, Tuple, cast
 
 import torch
 
 from gfn.actions import Actions
 from gfn.containers import Trajectories
 from gfn.env import DiscreteEnv
-from gfn.states import DiscreteStates
+from gfn.states import DiscreteStates, States
 from gfn.utils.common import is_int_dtype
 
 # This environment is the torchgfn implmentation of the bit sequences task presented in :Malkin, Nikolay & Jain, Moksh & Bengio, Emmanuel & Sun, Chen & Bengio, Yoshua. (2022).
@@ -386,7 +386,9 @@ class BitSequence(DiscreteEnv):
         assert isinstance(states, BitSequenceStates)
         return states
 
-    def step(self, states: BitSequenceStates, actions: Actions) -> BitSequenceStates:
+    def _transition(
+        self, states: BitSequenceStates, actions: Actions
+    ) -> BitSequenceStates:
         """Performs a step in the environment.
 
         Args:
@@ -427,18 +429,16 @@ class BitSequence(DiscreteEnv):
             ).all(), "Backward action must match the last appended token"
         return self.States(states.tensor.scatter_(-1, last_word, -1), length=lengths)
 
-    def _step(self, states: BitSequenceStates, actions: Actions):
-        """Perform a step in the environment by applying the given actions to the current states.
-
-        Args:
-            states: The current states of the environment.
-            actions: The actions to be applied to the current states.
-
-        Returns:
-            The new states of the environment after applying the actions.
-        """
+    def _apply_transition(
+        self,
+        states: States,
+        actions: Actions,
+        transition: Callable[[States, Actions], States],
+    ) -> BitSequenceStates:
+        """Set the lengths after assembling the full batch of children."""
+        assert isinstance(states, BitSequenceStates)
         length = states.length.detach().clone()
-        new_states = super(DiscreteEnv, self)._step(states, actions)
+        new_states = super()._apply_transition(states, actions, transition)
         assert isinstance(new_states, BitSequenceStates)
         new_states.length = length + 1
         return new_states
@@ -870,7 +870,9 @@ class BitSequencePlus(BitSequence):
 
         return BitSequencePlusStates
 
-    def step(self, states: BitSequenceStates, actions: Actions) -> BitSequenceStates:
+    def _transition(
+        self, states: BitSequenceStates, actions: Actions
+    ) -> BitSequenceStates:
         """Performs a step in the environment.
 
         Args:
@@ -884,7 +886,6 @@ class BitSequencePlus(BitSequence):
         old_tensor = states.tensor.clone()
         append_mask = (actions.tensor < (self.n_actions - 1) // 2).squeeze()
         prepend_mask = ~append_mask
-        assert states.length
         old_tensor[append_mask & ~is_exit, states.length[append_mask & ~is_exit]] = (
             actions.tensor[append_mask & ~is_exit].squeeze()
         )

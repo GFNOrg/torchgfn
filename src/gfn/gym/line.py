@@ -67,7 +67,7 @@ class Line(Env):
             debug=debug,
         )  # sf is -inf by default.
 
-    def step(self, states: States, actions: Actions) -> States:
+    def _transition(self, states: States, actions: Actions) -> States:
         """Performs a step in the environment.
 
         Args:

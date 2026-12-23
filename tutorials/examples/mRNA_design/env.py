@@ -93,7 +93,7 @@ class CodonDesignEnv(DiscreteEnv):
 
         self.weights = w
 
-    def step(
+    def _transition(
         self,
         states: DiscreteStates,
         actions: Actions,
@@ -119,7 +119,7 @@ class CodonDesignEnv(DiscreteEnv):
 
         return self.States(new_states)
 
-    def backward_step(
+    def _backward_transition(
         self,
         states: DiscreteStates,
         actions: Actions,

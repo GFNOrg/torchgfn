@@ -85,7 +85,7 @@ class GraphBuilding(GraphEnv):
             debug=debug,
         )
 
-    def step(self, states: GraphStates, actions: GraphActions) -> GraphStates:
+    def _transition(self, states: GraphStates, actions: GraphActions) -> GraphStates:
         """Performs a step in the environment.
 
         Args:

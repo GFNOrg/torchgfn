@@ -133,7 +133,7 @@ class SetAddition(DiscreteEnv):
         indices = (canonical_base * states_raw).sum(-1).long()
         return indices
 
-    def step(self, states: DiscreteStates, actions: Actions) -> DiscreteStates:
+    def _transition(self, states: DiscreteStates, actions: Actions) -> DiscreteStates:
         """Performs a step in the environment.
 
         Args:

@@ -104,7 +104,7 @@ def generate_all_rings(
     valid_rings = []
     for perm in itertools.permutations(range(1, n_nodes)):
         # Start with empty state
-        state = env.reset(batch_shape=())
+        state = env.reset(batch_shape=(1,))
 
         # Create the sequence of nodes to connect
         nodes_sequence = [0] + list(perm) + [0]  # Add 0 at end to close the ring
@@ -140,7 +140,7 @@ def generate_all_rings(
             action = env.Actions.from_tensor_dict(action_dict)
             state = env.step(state, action)
 
-        valid_rings.append(state)
+        valid_rings.append(state[0])
         if len(valid_rings) >= max_rings:
             break
 
