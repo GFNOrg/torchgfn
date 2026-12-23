@@ -884,7 +884,6 @@ class BitSequencePlus(BitSequence):
         old_tensor = states.tensor.clone()
         append_mask = (actions.tensor < (self.n_actions - 1) // 2).squeeze()
         prepend_mask = ~append_mask
-        assert states.length
         old_tensor[append_mask & ~is_exit, states.length[append_mask & ~is_exit]] = (
             actions.tensor[append_mask & ~is_exit].squeeze()
         )
