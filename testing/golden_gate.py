@@ -6,7 +6,9 @@ Usage::
 
 Each case builds an environment and a GFlowNet from a fixed seed, samples forward
 trajectories, computes the loss and its gradients, and samples backward trajectories
-from the terminating states. The cases run two times, in
+from the terminating states. An example case runs one script of
+``tutorials/examples`` with a small budget and records each loss that the script
+sends to ``backward``. The cases run two times, in
 two processes: one process imports ``gfn`` from the ``src/`` of the reference commit,
 the other imports it from the local ``src/``. All recorded tensors must be equal bit
 for bit. The exit status is 1 if one tensor is different.
@@ -20,8 +22,11 @@ import os
 import subprocess
 import sys
 import tempfile
+from argparse import Namespace
+from dataclasses import asdict
 from pathlib import Path
 from typing import Callable
+from unittest import mock
 
 import torch
 
@@ -199,10 +204,67 @@ def run_case(env_name: str, loss_name: str) -> dict[str, torch.Tensor]:
     return {name: tensor.detach().clone() for name, tensor in record.items()}
 
 
+def example_cases() -> dict[str, Callable[[], object]]:
+    """Returns the example scripts as calls with no arguments, by name.
+
+    Most calls are the smoke tests of ``tutorials/examples/test_scripts.py``, which
+    hold the small budgets. The smoke test of the Line example has a batch size
+    larger than its budget and thus trains for zero iterations, so that example is
+    called here with a batch size of 2.
+    """
+    sys.path.insert(0, str(REPO_ROOT))
+    import tutorials.examples.test_scripts as ts
+
+    return {
+        "hypergrid_simple": ts.test_hypergrid_simple_smoke,
+        "hypergrid_buffer": ts.test_hypergrid_buffer_smoke,
+        "hypergrid_gafn": ts.test_hypergrid_gafn_smoke,
+        "hypergrid_local_search": ts.test_hypergrid_simple_ls_smoke,
+        "hypergrid_ppo": lambda: ts.test_hypergrid_ppo_smoke({}),
+        "hypergrid_ppo_sub_eb_tlm": lambda: ts.test_hypergrid_ppo_smoke(
+            {"critic": "sub_eb", "learn_pb": "tlm"}
+        ),
+        "ising": ts.test_ising_smoke,
+        "line": lambda: ts.train_line_main(
+            Namespace(**asdict(ts.LineArgs(batch_size=2)))
+        ),
+        "diffusion_sampler": ts.test_diffusion_sampler_smoke,
+        "conditional": ts.test_conditional_all_gflownets,
+        "graph_ring": ts.test_graph_ring_smoke,
+        "graph_triangle": ts.test_graph_triangle_smoke,
+        "bayesian_structure": ts.test_bayesian_structure_smoke,
+    }
+
+
+def run_example(example: Callable[[], object]) -> dict[str, torch.Tensor]:
+    """Runs one example script from a fixed seed.
+
+    Args:
+        example: A value of ``example_cases()``.
+
+    Returns:
+        Each loss that the script sent to ``backward``, in order, and the next
+        numbers of the random stream after the run.
+    """
+    losses = []
+    backward = torch.Tensor.backward
+
+    def record_then_backward(self, *args, **kwargs):
+        losses.append(self.detach().flatten().double())
+        return backward(self, *args, **kwargs)
+
+    set_seed(SEED)
+    with mock.patch.object(torch.Tensor, "backward", record_then_backward):
+        example()
+    return {"losses": torch.cat(losses), "next_random": torch.rand(4)}
+
+
 def record_all(out_path: Path) -> None:
     """Runs all cases and saves the records to ``out_path``."""
     torch.set_num_threads(1)
     records = {f"{env}/{loss}": run_case(env, loss) for env, loss in CASES}
+    for name, example in example_cases().items():
+        records[f"example/{name}"] = run_example(example)
     torch.save(records, out_path)
 
 
@@ -238,12 +300,18 @@ def compare(
 
 
 def _record_with_src(src: Path, out_path: Path) -> None:
-    """Runs ``record_all`` in a new process that imports ``gfn`` from ``src``."""
-    subprocess.run(
+    """Runs ``record_all`` in a new process that imports ``gfn`` from ``src``.
+
+    The output of the process is shown only if the process fails.
+    """
+    result = subprocess.run(
         [sys.executable, __file__, "--record", str(out_path)],
         env={**os.environ, "PYTHONPATH": str(src)},
-        check=True,
+        capture_output=True,
+        text=True,
     )
+    if result.returncode != 0:
+        sys.exit(result.stdout[-2000:] + result.stderr[-4000:])
 
 
 def main() -> int:
