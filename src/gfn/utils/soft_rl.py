@@ -11,9 +11,11 @@ to soft RL at :math:`\alpha = \gamma = 1` using the per-step reward.
         0,                          & s_t = s_f.
     \end{cases}
 
-Niu et al. (ICML 2024) use the equivalent policy-dependent reward
-:math:`r(s_t,s_{t+1})-\log \pi(s_{t+1}|s_t)` for VPG and TRPO. Niu et al.
-(ICLR 2026, Eq. 6) characterize the current soft value using a suffix-trajectory KL:
+Niu et al. (ICML 2024) minimize the policy-dependent cost
+:math:`\log (\pi_F / \pi_B)` for VPG and TRPO. It is the negative of
+:math:`r(s_t,s_{t+1})-\log \pi(s_{t+1}|s_t)`, plus :math:`\log Z` on exit.
+Niu, Wu, and Qian (ICLR 2026, Eq. 6) characterize the current soft value using
+a suffix-trajectory KL:
 
 .. math::
 
@@ -26,21 +28,26 @@ rewards, returns and advantages used by Zykova-Myzina et al. (2026).
 
 References:
     Niu et al. "Evaluating GFlowNet from Partial Episodes for Stable and Flexible
-    Policy-based Training" (ICLR 2026, arXiv:2603.01047)
+    Policy-based Training" (ICLR 2026, arXiv:2603.01047; first public:
+    8 Oct 2025 (OpenReview))
 
     Niu et al. "GFlowNet Training by Policy Gradients" (ICML 2024,
-    arXiv:2408.05885) — their :math:`V_F` and :math:`A_F` equal the soft value and
-    advantage here up to sign and the normalized term :math:`V^\pi = \log Z - V_F`
-    and :math:`A^\pi = -A_F`, where :math:`\log Z` estimates :math:`\log Z^\star`.
+    arXiv:2408.05885; first public: 13 Oct 2023 (OpenReview)) — their :math:`V_F`
+    and :math:`A_F` equal the soft value and advantage here up to sign and the
+    normalized term :math:`V^\pi = \log Z - V_F` and :math:`A^\pi = -A_F`, where
+    :math:`\log Z` estimates :math:`\log Z^\star`.
 
     Schulman et al. "High-Dimensional Continuous Control Using Generalized
-    Advantage Estimation" (ICLR 2016, arXiv:1506.02438) - GAE.
+    Advantage Estimation" (ICLR 2016, arXiv:1506.02438; first public:
+    8 Jun 2015 (arXiv)) — GAE.
 
     Tiapkin et al. "Generative Flow Networks as Entropy-Regularized RL"
-    (AISTATS 2024, arXiv:2310.12934) — fixed-backward soft-RL reduction and value identities.
+    (AISTATS 2024, arXiv:2310.12934; first public: 19 Oct 2023 (arXiv)) —
+    fixed-backward soft-RL reduction and value identities.
 
     Zykova-Myzina et al. "Proximal Policy Optimization for Amortized Discrete
-    Sampling" (2026, arXiv:2606.15793v2) — Eqs. 8, 10–13.
+    Sampling" (ICML 2026 SPIGM workshop, arXiv:2606.15793v2; first public:
+    30 May 2026 (OpenReview)) — Eqs. 8, 10–13 of arXiv v2.
 
 Tensor conventions (matching :class:`~gfn.containers.Trajectories`):
     - ``states`` has batch shape ``(T + 1, N)``, ``actions`` has ``(T, N)``.

@@ -517,10 +517,11 @@ class SubTBGFlowNet(TrajectoryBasedGFlowNet):
                 GFlowNets", Madan et al., ICLR 2025).
             log_pf_trajectories: Optional precomputed forward logprobs of shape
                 (max_length, n_trajectories). When given, the forward policy is not
-                re-evaluated. Passing detached logprobs freezes the policy,  so
-                gradients flow only to ``logF`` and optionally ``P_B``. — this is what the
-                Sub-EB critic (Niu et al. ICLR 2026, arXiv:2603.01047) of
-                :class:`~gfn.gflownet.policy_gradient.PolicyGradientGFlowNet` needs.
+                re-evaluated. Passing detached logprobs freezes the policy, so
+                gradients flow only to ``logF`` and optionally ``P_B``. The Sub-EB
+                critic (Niu et al., ICLR 2026, arXiv:2603.01047) of
+                :class:`~gfn.gflownet.policy_gradient.PolicyGradientGFlowNet`
+                uses this.
                 Both ``log_pf_trajectories`` and ``log_pb_trajectories`` must be
                 supplied together.
             log_pb_trajectories: Optional precomputed backward logprobs, same shape

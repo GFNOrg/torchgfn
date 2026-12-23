@@ -15,7 +15,7 @@ Each rollout runs the actor updates before the critic updates.
     4. Fit the soft value function for `E` epochs of `S` mini-batches each. With
        `--critic sub_eb --learn_pb sub_eb`, jointly fit V and P_B while P_F is fixed.
     5. Alternatively, update the backward policy separately by Trajectory Likelihood
-       Maximization (Gritsaev et al., arXiv:2410.15474).
+       Maximization (Gritsaev et al., ICLR 2025, arXiv:2410.15474).
 
 Defaults are the paper's tuned Hypergrid configuration (Appendix H): batch size 16,
 policy lr 1e-3, value lr = policy lr / 3, lambda = 0.7, E = 4, S = 2, clip eps = 0.2.

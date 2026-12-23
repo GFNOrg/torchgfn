@@ -1,11 +1,15 @@
 r"""Soft policy-gradient GFlowNet objectives: VPG and Entropic PPO.
 
-Tiapkin et al. (AISTATS 2024, arXiv:2310.12934) establish the fixed-backward soft-RL
-reduction. Niu et al. (ICML 2024, arXiv:2408.05885) develop GFlowNet VPG and TRPO
-under an equivalent policy-dependent reward. Niu, Wu, and Qian (ICLR 2026,
-arXiv:2603.01047) introduce the Sub-EB critic and its joint critic/backward update.
+Tiapkin et al. (AISTATS 2024, arXiv:2310.12934; first public: 19 Oct 2023 (arXiv))
+establish the fixed-backward soft-RL reduction. Niu et al. (ICML 2024,
+arXiv:2408.05885; first public: 13 Oct 2023 (OpenReview)) develop GFlowNet VPG and
+TRPO under an equivalent policy-dependent cost. Niu, Wu, and Qian (ICLR 2026,
+arXiv:2603.01047; first public: 8 Oct 2025 (OpenReview)) introduce the Sub-EB
+critic and its joint critic/backward update.
 
-This implementation follows Zykova-Myzina et al. (2026, arXiv:2606.15793v2).
+This implementation follows Zykova-Myzina et al. (ICML 2026 SPIGM workshop,
+arXiv:2606.15793v2; first public: 30 May 2026 (OpenReview)). Equation and
+algorithm numbers refer to arXiv v2.
 :class:`PolicyGradientGFlowNet` uses their VPG estimators (Algorithm 1).
 :class:`EntPPOGFlowNet` implements Ent-PPO (Algorithm 2), combining Schulman
 et al.'s clipping (2017, arXiv:1707.06347) with a unit-weight entropy correction.
@@ -132,7 +136,10 @@ def tlm_loss(
     trajectories: Trajectories,
     reduction: str = "mean",
 ) -> torch.Tensor:
-    r"""Trajectory Likelihood Maximization loss (Gritsaev et al., ICLR 2025, arXiv:2410.15474).
+    r"""Trajectory Likelihood Maximization loss.
+
+    Gritsaev et al. (ICLR 2025, arXiv:2410.15474; first public: 4 Oct 2024
+    (OpenReview)).
 
     .. math::
 
@@ -207,7 +214,7 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
     - ``"total"``: $\Psi_t = \sum_k g_k$, the full soft return. Unbiased, high variance.
       Note $\sum_k g_k$ is exactly the negated Trajectory Balance score, so this
       estimator is REINFORCE on the reverse KL — with the learned $\log Z$ of TB playing
-      the role of a constant baseline (Malkin et al., 2023).
+      the role of a constant baseline (Whitammer et al., ICLR 2023).
     - ``"reward_to_go"``: $\Psi_t = \hat{R}_t = \sum_{k \geq t} g_k$ (Eq. 11).
     - ``"baseline"``: $\Psi_t = \hat{R}_t - V_\varphi(s_t)$ (Eq. 12).
     - ``"gae"``: $\Psi_t = \sum_k \lambda^k \delta_{t+k}$ (Eq. 13). The paper's choice.
@@ -507,8 +514,8 @@ class PolicyGradientGFlowNet(TrajectoryBasedGFlowNet):
             env: The environment the trajectories were sampled from.
             trajectories: A prepared batch from :meth:`to_training_samples`.
             reduction: The reduction method to use.
-            train_pb: Whether to allow the Sub-EB critic loss to update the backward policy
-            jointly with the value function. Defaults to False.
+            train_pb: Whether the Sub-EB critic loss also updates the backward
+                policy. Defaults to False.
 
         Returns:
             The critic loss, or a detached zero when the objective uses no critic.
