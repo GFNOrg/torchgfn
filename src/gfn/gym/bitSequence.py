@@ -904,7 +904,6 @@ class BitSequencePlus(BitSequence):
         old_tensor = states.tensor.clone()
         append_mask = (actions.tensor < (self.n_actions - 1) // 2).squeeze()
         prepend_mask = ~append_mask
-        assert states.length
         old_tensor[append_mask & ~is_exit, states.length[append_mask & ~is_exit]] = (
             actions.tensor[append_mask & ~is_exit].squeeze()
         )
@@ -939,7 +938,6 @@ class BitSequencePlus(BitSequence):
         old_tensor = states.tensor.clone()
         remove_end_mask = (actions.tensor < (self.n_actions - 1) // 2).squeeze()
         remove_front_mask = ~remove_end_mask
-        assert states.length
         old_tensor[remove_end_mask, states.length[remove_end_mask] - 1] = -1
 
         old_tensor[remove_front_mask, :-1] = old_tensor[remove_front_mask, 1:]
