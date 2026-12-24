@@ -94,19 +94,27 @@ A variant of TB designed for posterior fine-tuning from a pre-trained prior. Use
 
 ---
 
-### Soft Policy Gradient (VPG)
+### Soft Policy Gradient
 
 **Class:** `PolicyGradientGFlowNet`
 
-Trains the forward policy as an entropy-regularized RL agent instead of enforcing a balance condition. With a fixed backward policy, GFlowNet training is equivalent to soft RL at `α = γ = 1` under the per-step reward `log P_B(s_t | s_{t+1})`, plus `log R(x)` on the exit transition; the soft value function is the GFlowNet log-flow, and `V(s_0) = log Z`. Introduced for GFlowNets in [Proximal Policy Optimization for Amortized Discrete Sampling](https://arxiv.org/abs/2606.15793).
+With a fixed backward policy, [Tiapkin et al. (AISTATS 2024)](https://proceedings.mlr.press/v238/tiapkin24a.html) reduce GFlowNet training to entropy-regularized RL at `α = γ = 1`, with reward `log P_B(s_t | s_{t+1})` on internal edges and `log R(x)` on exit. [Niu et al. (ICML 2024)](https://proceedings.mlr.press/v235/niu24c.html) develop VPG and TRPO with the policy-dependent cost `log(π_F / π_B)`, which is `-(r - log π)` on internal edges and adds `log Z` on exit. [Niu, Wu, and Qian (ICLR 2026)](https://openreview.net/forum?id=kWM0etSpBG) express the current soft value as the optimal log-flow minus a suffix-trajectory KL and use this identity for the Sub-EB critic. This implementation follows [Zykova-Myzina et al. (2026)](https://arxiv.org/abs/2606.15793v2).
 
-Four advantage estimators are available via `advantage=`, in increasing order of sophistication and decreasing variance: `"total"` (the full soft return — this is REINFORCE on the reverse KL, and equals the negated TB score), `"reward_to_go"`, `"baseline"` (reward-to-go minus a learned soft value), and `"gae"` (the default; Generalized Advantage Estimation, `gae_lambda=0.7` in the paper).
+| Paper | Published | First public |
+|---|---|---|
+| Gritsaev et al., Trajectory Likelihood Maximization | [ICLR 2025](https://openreview.net/forum?id=Xj66fkrlTk) | 4 Oct 2024 (OpenReview) |
+| Niu et al., GFlowNet Training by Policy Gradients | [ICML 2024](https://proceedings.mlr.press/v235/niu24c.html) | 13 Oct 2023 (OpenReview) |
+| Niu, Wu, and Qian, Sub-EB | [ICLR 2026](https://openreview.net/forum?id=kWM0etSpBG) | 8 Oct 2025 (OpenReview) |
+| Tiapkin et al., GFlowNets as Entropy-Regularized RL | [AISTATS 2024](https://proceedings.mlr.press/v238/tiapkin24a.html) | 19 Oct 2023 (arXiv) |
+| Zykova-Myzina et al., Ent-PPO | [ICML 2026 SPIGM workshop](https://openreview.net/forum?id=ODbzTJmgp3); equation numbers follow [arXiv v2](https://arxiv.org/abs/2606.15793v2) | 30 May 2026 (OpenReview) |
+
+Four advantage estimators are available via `advantage=`, `"total"` (the full soft return — this is REINFORCE on the reverse KL, and equals the negated TB score), `"reward_to_go"`, `"baseline"` (reward-to-go minus a learned soft value), and `"gae"` (the default; Generalized Advantage Estimation, `gae_lambda=0.7`).
 
 **Requires:** Forward policy (PF), backward policy (PB), and — for `"baseline"`/`"gae"` — a soft value estimator (logV) via `ScalarEstimator`.
 
-**When to use:** When you want RL-style variance reduction and multiple gradient steps per rollout. The paper reports that VPG with GAE already beats TB, DB and SubTB on Hypergrid and sequence problems.
+**When to use:** When you want variance reduction with one on-policy actor update per rollout. Zykova-Myzina et al. report that VPG with GAE matches or exceeds the tested balance baselines on Hypergrid and sequence tasks.
 
-**Note:** Unlike the balance objectives, these admit no joint forward/backward loss — changing `P_B` changes the MDP reward itself. Learn `P_B` with `tlm_loss` (Trajectory Likelihood Maximization) as a separate update.
+**Note:** The actor update holds `P_B` fixed. Sub-EB can update a trainable `P_B` jointly with the critic when both have disjoint parameters from the forward policy. [Gritsaev et al.'s Trajectory Likelihood Maximization](https://openreview.net/forum?id=Xj66fkrlTk) updates `P_B` separately via `tlm_loss`.
 
 **See:** `train_hypergrid_ppo.py` (with `--method vpg --advantage ...`).
 
@@ -116,13 +124,13 @@ Four advantage estimators are available via `advantage=`, in increasing order of
 
 **Class:** `EntPPOGFlowNet`
 
-Proximal Policy Optimization adapted to the soft-RL formulation above, from the same paper. Combines the usual clipped importance ratio with an *analytic* KL penalty against the rollout policy, which falls out of soft policy improvement rather than being imposed on top. Standard PPO carries a free entropy coefficient and no cross-entropy term, and its optimum concentrates on `argmax_x R(x)` instead of sampling from `R/Z` — which is why earlier attempts at PPO for GFlowNets reported mode collapse.
+[Zykova-Myzina et al. (2026)](https://arxiv.org/abs/2606.15793v2) derive Ent-PPO by evaluating the soft policy-improvement surrogate on rollout states. It combines [Schulman et al.'s PPO clipping](https://arxiv.org/abs/1707.06347) with the unit-weight entropy correction `KL(π_new || π_rollout)`. That KL also appears under the candidate state distribution in the proof of Lemma C.2 of [Niu et al. (ICML 2024)](https://arxiv.org/html/2408.05885v1#A3). Their practical TRPO instead constrains `KL(π_rollout || π_new)` under rollout states.
 
 **Requires:** Forward policy (PF), backward policy (PB), soft value estimator (logV). For the analytic KL, sample with `save_estimator_outputs=True`; `kl_estimator="importance"` is a fallback for policies with no closed-form KL.
 
-**When to use:** When reward evaluations are the bottleneck. The importance ratio and KL trust region make several update epochs (`K`) per rollout safe, so each batch of trajectories yields more learning.
+**When to use:** When reward evaluations are the bottleneck and you want several actor updates per rollout. Ratio clipping limits the size of updates and the KL corrects the entropy term.
 
-**Note:** `use_kl=False` and `use_clipping=False` reproduce the paper's ablations. Dropping the KL roughly doubles the final TV distance on a 16x16 HyperGrid at `K=8` — it is the load-bearing term. The clipping ablation does not separate at that scale; the paper reports divergence without it at `K` of 16-32.
+**Note:** `use_kl=False` and `use_clipping=False` reproduce the paper's ablations. Dropping the KL roughly doubles the final TV distance on a 16x16 HyperGrid at `K=8` — it is the load-bearing term. The clipping ablation does not separate at that scale; the paper reports instability without it at `K=8` and failure at `K` of 16 and 32.
 
 **Workflow:** call `to_training_samples(trajectories)` once per rollout to freeze the advantages, value targets and `π_old` log-probs, then call `policy_loss` / `value_loss` as many times as you like on that frozen batch. Slicing the returned `PolicyGradientTrajectories` gives mini-batches that carry the same frozen targets.
 
