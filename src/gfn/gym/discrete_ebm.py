@@ -224,7 +224,7 @@ class DiscreteEBM(DiscreteEnv):
         )
         return self.States(states.tensor)
 
-    def backward_step(self, states: States, actions: Actions) -> States:
+    def _backward_transition(self, states: States, actions: Actions) -> States:
         """Performs a backward step.
 
         In this env, states are n-dim vectors. `s0` is empty (represented as -1),

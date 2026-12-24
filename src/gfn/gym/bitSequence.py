@@ -407,7 +407,7 @@ class BitSequence(DiscreteEnv):
         )
         return self.States(old_tensor)
 
-    def backward_step(
+    def _backward_transition(
         self, states: BitSequenceStates, actions: Actions
     ) -> BitSequenceStates:
         """Performs a backward step in the environment.
@@ -419,17 +419,13 @@ class BitSequence(DiscreteEnv):
         Returns:
             The previous states.
         """
+        lengths = states.length - 1
+        last_word = lengths.long().unsqueeze(-1)
         if self.debug:
             assert (
-                actions.tensor.squeeze()
-                == states.tensor[
-                    torch.arange(states.tensor.shape[0], device=states.tensor.device),
-                    states.length - 1,
-                ]
+                actions.tensor == states.tensor.gather(-1, last_word)
             ).all(), "Backward action must match the last appended token"
-        old_tensor = states.tensor
-        old_tensor[..., states.length - 1] = -1
-        return self.States(old_tensor)
+        return self.States(states.tensor.scatter_(-1, last_word, -1), length=lengths)
 
     def _step(self, states: BitSequenceStates, actions: Actions):
         """Perform a step in the environment by applying the given actions to the current states.
@@ -445,22 +441,6 @@ class BitSequence(DiscreteEnv):
         new_states = super(DiscreteEnv, self)._step(states, actions)
         assert isinstance(new_states, BitSequenceStates)
         new_states.length = length + 1
-        return new_states
-
-    def _backward_step(self, states: BitSequenceStates, actions: Actions):
-        """Perform a backward step in the environment by undoing the given actions to the current states.
-
-        Args:
-            states: The current states of the environment.
-            actions: The actions to be applied to the current states.
-
-        Returns:
-            The new states after performing the backward step.
-        """
-        length = states.length.clone()
-        new_states = super(DiscreteEnv, self)._backward_step(states, actions)
-        assert isinstance(new_states, BitSequenceStates)
-        new_states.length = length - 1
         return new_states
 
     def make_modes_set(self, seed) -> torch.Tensor:
@@ -924,7 +904,7 @@ class BitSequencePlus(BitSequence):
         )
         return self.States(old_tensor)
 
-    def backward_step(
+    def _backward_transition(
         self, states: BitSequenceStates, actions: Actions
     ) -> BitSequenceStates:
         """Performs a backward step in the environment.
@@ -936,16 +916,15 @@ class BitSequencePlus(BitSequence):
         Returns:
             The previous states.
         """
-        old_tensor = states.tensor.clone()
-        remove_end_mask = (actions.tensor < (self.n_actions - 1) // 2).squeeze()
+        old_tensor = states.tensor
+        remove_end_mask = actions.tensor.squeeze(-1) < (self.n_actions - 1) // 2
         remove_front_mask = ~remove_end_mask
-        assert states.length
         old_tensor[remove_end_mask, states.length[remove_end_mask] - 1] = -1
 
         old_tensor[remove_front_mask, :-1] = old_tensor[remove_front_mask, 1:]
 
         old_tensor[remove_front_mask, -1] = -1
-        return self.States(old_tensor)
+        return self.States(old_tensor, length=states.length - 1)
 
     def trajectory_from_terminating_states(
         self, terminating_states_tensor: torch.Tensor

@@ -84,7 +84,7 @@ class Line(Env):
         assert states.tensor.shape == states.batch_shape + (2,)
         return self.States(states.tensor)
 
-    def backward_step(self, states: States, actions: Actions) -> States:
+    def _backward_transition(self, states: States, actions: Actions) -> States:
         """Performs a backward step in the environment.
 
         Args:

@@ -173,7 +173,9 @@ class PerfectBinaryTree(DiscreteEnv):
 
         return transition_table, inverse_transition_table, terminating_states
 
-    def backward_step(self, states: DiscreteStates, actions: Actions) -> DiscreteStates:
+    def _backward_transition(
+        self, states: DiscreteStates, actions: Actions
+    ) -> DiscreteStates:
         """Performs a backward step in the environment.
 
         Args:
