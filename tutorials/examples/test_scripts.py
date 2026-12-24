@@ -557,11 +557,11 @@ def test_bayesian_structure_smoke():
     [
         {},  # Ent-PPO with the paper's defaults.
         {"method": "vpg", "advantage": "reward_to_go", "K": 1},
-        {"no_kl": True},  # Naive-PPO ablation (their Fig. 7).
-        {"no_clip": True},  # No-clipping ablation (their Fig. 8).
-        {"critic": "sub_eb"},  # Sub-EB critic (their Eqs. 14-15).
+        {"no_kl": True},  # Naive-PPO ablation (their Fig. 14).
+        {"no_clip": True},  # No-clipping ablation (their Fig. 15).
+        {"critic": "sub_eb"},  # Sub-EB critic (Niu, Wu, and Qian, ICLR 2026).
         {"kl_estimator": "importance"},
-        {"learn_pb": "tlm"},  # Backward-policy learning (their Eq. 24).
+        {"learn_pb": "tlm"},  # Backward-policy learning (their Eq. 23).
     ],
 )
 def test_hypergrid_ppo_smoke(overrides):
