@@ -1344,7 +1344,8 @@ class HyperGrid(DiscreteEnv):
         """Yield batches of the Cartesian product {0, ..., max_val}^ndim.
 
         Uses multiprocessing to avoid materializing the full product
-        (size ``(max_val+1)^ndim``) in memory.
+        (size ``(max_val+1)^ndim``) in memory. A product that fits in one batch
+        is enumerated in the current process.
 
         Workers are created via the spawn start method and execute the
         module-level :func:`_hypergrid_worker` function so the call is safe
@@ -1369,6 +1370,11 @@ class HyperGrid(DiscreteEnv):
             (values, ndim, i, min(i + batch_size, total_combinations))
             for i in range(0, total_combinations, batch_size)
         ]
+
+        # The start of a worker pool costs more than the enumeration of one batch.
+        if len(tasks) == 1:
+            yield _hypergrid_worker(tasks[0])
+            return
 
         n_workers = min(_MAX_POOL_WORKERS, max(1, (os.cpu_count() or 1)))
         with multiprocessing.Pool(processes=n_workers) as pool:
