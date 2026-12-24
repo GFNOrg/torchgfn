@@ -211,8 +211,9 @@ def example_cases() -> dict[str, Callable[[], object]]:
     hold the small budgets. The smoke test of the Line example has a batch size
     larger than its budget and thus trains for zero iterations, so that example is
     called here with a batch size of 2.
+
+    The scripts come from the commit under test: ``PYTHONPATH`` holds its root.
     """
-    sys.path.insert(0, str(REPO_ROOT))
     import tutorials.examples.test_scripts as ts
 
     return {
@@ -299,14 +300,15 @@ def compare(
     return differences
 
 
-def _record_with_src(src: Path, out_path: Path) -> None:
-    """Runs ``record_all`` in a new process that imports ``gfn`` from ``src``.
+def _record_with_root(root: Path, out_path: Path) -> None:
+    """Runs ``record_all`` in a new process on the commit in ``root``.
 
-    The output of the process is shown only if the process fails.
+    The process imports ``gfn`` from ``root/src`` and the example scripts from
+    ``root/tutorials``. Its output is shown only if it fails.
     """
     result = subprocess.run(
         [sys.executable, __file__, "--record", str(out_path)],
-        env={**os.environ, "PYTHONPATH": str(src)},
+        env={**os.environ, "PYTHONPATH": f"{root / 'src'}{os.pathsep}{root}"},
         capture_output=True,
         text=True,
     )
@@ -323,7 +325,7 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.record is not None:
-        expected_src = Path(os.environ["PYTHONPATH"]).resolve()
+        expected_src = Path(os.environ["PYTHONPATH"].split(os.pathsep)[0]).resolve()
         actual_src = Path(gfn.__file__).resolve()
         assert expected_src in actual_src.parents, f"gfn came from {actual_src}"
         record_all(args.record)
@@ -334,15 +336,15 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         archive = subprocess.run(
-            ["git", "archive", args.ref, "src"],
+            ["git", "archive", args.ref, "src", "tutorials"],
             cwd=REPO_ROOT,
             check=True,
             capture_output=True,
         ).stdout
         subprocess.run(["tar", "-x", "-C", tmp], input=archive, check=True)
 
-        _record_with_src(Path(tmp) / "src", Path(tmp) / "reference.pt")
-        _record_with_src(REPO_ROOT / "src", Path(tmp) / "candidate.pt")
+        _record_with_root(Path(tmp), Path(tmp) / "reference.pt")
+        _record_with_root(REPO_ROOT, Path(tmp) / "candidate.pt")
         reference = torch.load(Path(tmp) / "reference.pt")
         candidate = torch.load(Path(tmp) / "candidate.pt")
 

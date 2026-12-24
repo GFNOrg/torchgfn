@@ -35,6 +35,18 @@ jobs:
         if: matrix.python-version != '3.11'
         run: pytest -x
 
+      - name: Golden gate against the base commit
+        if: >-
+          github.event_name == 'pull_request'
+          && matrix.python-version == '3.12'
+          && !contains(github.event.pull_request.labels.*.name, 'numeric-change')
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git fetch --depth=1 origin "$BASE_SHA"
+          python testing/golden_gate.py --ref "$BASE_SHA"
+
       - name: Upload coverage to Codecov
         if: matrix.python-version == '3.11'
         uses: codecov/codecov-action@v5

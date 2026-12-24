@@ -19,5 +19,9 @@ environment or a loss to `build_case` in that file.
 
 The gate also runs the example scripts of `tutorials/examples` with the small
 budgets of their smoke tests, and compares each loss that a script sends to
-`backward`. The scripts come from the local checkout, so the reference commit must
-have the API that they use.
+`backward`. Each commit runs its own scripts, so the reference commit must have
+each script in the list of the gate.
+
+CI runs the gate on each pull request against its base commit. For a pull request
+that changes numbers on purpose, add the label `numeric-change` before the push;
+CI then skips the gate.
